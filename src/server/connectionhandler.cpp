@@ -617,6 +617,53 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
                 QLatin1String("Wallet payment must be part of a validated order.");
         }
         sendJson(response);
+    } else if (command == QLatin1String("get_my_orders")) {
+        if (session.role != QLatin1String("customer")) {
+            forbid(response, "Customer role required.");
+            return;
+        }
+        QJsonArray orders;
+        QSqlQuery query = m_dbHandler->getOrdersForCustomer(session.userId);
+        while (query.next()) {
+            const int orderId = query.value(QStringLiteral("id")).toInt();
+            QJsonObject order;
+            order[QLatin1String("id")] = orderId;
+            order[QLatin1String("restaurant_id")] =
+                query.value(QStringLiteral("restaurant_id")).toInt();
+            order[QLatin1String("restaurant_name")] =
+                query.value(QStringLiteral("restaurant_name")).toString();
+            order[QLatin1String("status")] = query.value(QStringLiteral("status")).toString();
+            order[QLatin1String("total_price")] =
+                query.value(QStringLiteral("total_price")).toDouble();
+            order[QLatin1String("created_at")] =
+                query.value(QStringLiteral("created_at")).toString();
+            order[QLatin1String("review_submitted")] =
+                query.value(QStringLiteral("review_submitted")).toInt() == 1;
+            order[QLatin1String("discount")] =
+                query.value(QStringLiteral("discount")).toDouble();
+            order[QLatin1String("coupon_code")] =
+                query.value(QStringLiteral("coupon_code")).toString();
+            order[QLatin1String("payment_method")] =
+                query.value(QStringLiteral("payment_method")).toString();
+            order[QLatin1String("scheduled_for")] =
+                query.value(QStringLiteral("scheduled_for")).toString();
+
+            QJsonArray orderItems;
+            QSqlQuery itemQuery = m_dbHandler->getOrderItems(orderId);
+            while (itemQuery.next()) {
+                orderItems.append(QJsonObject{
+                    {QStringLiteral("food_id"), itemQuery.value(QStringLiteral("food_id")).toInt()},
+                    {QStringLiteral("food_name"), itemQuery.value(QStringLiteral("food_name")).toString()},
+                    {QStringLiteral("quantity"), itemQuery.value(QStringLiteral("quantity")).toInt()},
+                    {QStringLiteral("price_per_item"),
+                     itemQuery.value(QStringLiteral("price_per_item")).toDouble()}});
+            }
+            order[QLatin1String("items")] = orderItems;
+            orders.append(order);
+        }
+        response[QLatin1String("success")] = true;
+        response[QLatin1String("data")] = orders;
+        sendJson(response);
     } else if (command == QLatin1String("place_order")) {
         // Only a customer session may place an order. Never trust a client-supplied
         // customer id, price, food name or payment method.
