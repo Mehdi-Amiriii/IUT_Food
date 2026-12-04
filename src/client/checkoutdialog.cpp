@@ -97,51 +97,48 @@ double CheckoutDialog::finalTotal() const
 
 void CheckoutDialog::onApplyCoupon()
 {
-    if (!m_dbHandler)
-        return;
-
     const QString code = ui->couponEdit->text().trimmed();
     if (code.isEmpty()) {
         QMessageBox::information(this, QStringLiteral("کد تخفیف"),
                                  QStringLiteral("ابتدا یک کد تخفیف وارد کنید."));
         return;
     }
-
-    const CouponResult result = m_dbHandler->validateCoupon(code, m_baseTotal);
-    if (!result.ok) {
-        QMessageBox::warning(this, QStringLiteral("کد تخفیف"), result.message);
+    if (code.size() > 64) {
+        QMessageBox::warning(this, QStringLiteral("کد تخفیف"),
+                             QStringLiteral("طول کد تخفیف بیش از حد مجاز است."));
         return;
     }
 
-    m_discount = result.discount;
-    m_couponId = result.couponId;
+    // The local database is only a cache. The server validates and consumes
+    // the coupon in the same transaction that creates the order.
+    m_discount = 0.0;
+    m_couponId = -1;
     m_couponCode = code.toUpper();
     ui->couponEdit->setEnabled(false);
     ui->applyCouponButton->setEnabled(false);
     refreshTotals();
 
-    QMessageBox::information(this, QStringLiteral("کد تخفیف"), result.message);
+    QMessageBox::information(
+        this, QStringLiteral("کد تخفیف"),
+        QStringLiteral("کد تخفیف همراه سفارش به سرور ارسال می‌شود و در صورت معتبر بودن اعمال خواهد شد."));
 }
 
 void CheckoutDialog::refreshTotals()
 {
     const bool wallet = (paymentMethod() == QLatin1String("wallet"));
 
-    if (m_discount > 0)
-        ui->discountLabel->setText(QStringLiteral("تخفیف (%1): %2 تومان")
-                                       .arg(m_couponCode)
-                                       .arg(QString::number(m_discount, 'f', 0)));
-    ui->discountLabel->setVisible(m_discount > 0);
+    if (!m_couponCode.isEmpty())
+        ui->discountLabel->setText(
+            QStringLiteral("کد تخفیف %1 پس از بررسی سرور اعمال می‌شود.").arg(m_couponCode));
+    ui->discountLabel->setVisible(!m_couponCode.isEmpty());
 
-    double balance = 0.0;
-    if (wallet && m_dbHandler)
-        balance = m_dbHandler->getWalletBalance(m_userId);
     ui->walletBalanceLabel->setText(
-        QStringLiteral("موجودی کیف پول: %1 تومان").arg(QString::number(balance, 'f', 0)));
+        QStringLiteral("موجودی نهایی کیف پول در سرور بررسی می‌شود."));
     ui->walletBalanceLabel->setVisible(wallet);
 
     ui->finalPriceLabel->setText(
-        QStringLiteral("مبلغ قابل پرداخت: %1 تومان").arg(QString::number(finalTotal(), 'f', 0)));
+        QStringLiteral("مبلغ پایه: %1 تومان (تخفیف احتمالی پس از بررسی سرور)")
+            .arg(QString::number(m_baseTotal, 'f', 0)));
 
     // This balance is only a local display/cache. The server checks the
     // authoritative balance during the atomic checkout transaction.
