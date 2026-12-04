@@ -37,6 +37,11 @@ RestaurantWindow::RestaurantWindow(Restaurant *restaurant, QWidget *parent)
     NetworkManager &net = NetworkManager::instance();
     connect(&net, &NetworkManager::jsonReceived,
             this, &RestaurantWindow::onServerJsonReceived);
+    connect(&net, &NetworkManager::sessionEstablished, this,
+            [this](bool success, const QString &role, int) {
+                if (success && role == QLatin1String("restaurant"))
+                    refreshOrdersFromServer();
+            });
     connect(&net, &NetworkManager::chatMessageReceived, this, [this](const QJsonObject &data) {
         // v2.13: only this order's customer and restaurant ever
         // receive a line, so every line shown here belongs to one
