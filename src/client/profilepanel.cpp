@@ -88,8 +88,9 @@ void ProfilePanel::refreshWallet()
             m_walletTxList->clear();
         net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_wallet_balance")},
                                  {QStringLiteral("user_id"), m_userId}});
-        net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_wallet_transactions")},
-                                 {QStringLiteral("user_id"), m_userId}});
+        net.sendJson(QJsonObject{
+            {QStringLiteral("command"), QStringLiteral("get_wallet_transactions")},
+            {QStringLiteral("user_id"), m_userId}});
         return;
     }
     if (m_walletBalanceLabel)
@@ -370,7 +371,7 @@ QWidget *ProfilePanel::createWalletPage()
     auto *chargeButton =
         new QPushButton(QStringLiteral("شارژ کیف پول (درگاه پرداخت هنوز فعال نیست)"), balanceBox);
     chargeButton->setToolTip(
-        QStringLiteral("برای جلوگیری از افزایش موجودی بدون پرداخت واقعی، شارژ کیف پول غیرفعال است."));
+        QStringLiteral("شارژ کیف پول تا اتصال درگاه پرداخت غیرفعال است."));
     chargeButton->setEnabled(false);
     balanceLayout->addWidget(chargeButton);
     layout->addWidget(balanceBox);
