@@ -111,6 +111,7 @@ public:
     QSqlQuery getOrdersForCustomer(int customerId);
     QSqlQuery getOrderDetails(int orderId);
     QSqlQuery getOrderItems(int orderId);
+    QSqlQuery getOrderByRequestId(int customerId, const QString &requestId);
     //! Legacy/local helper; returns the new row id.
     int createNewOrder(const QJsonObject &orderData);
     bool addOrderItems(int orderId, const QMap<int, CartItem> &items);
