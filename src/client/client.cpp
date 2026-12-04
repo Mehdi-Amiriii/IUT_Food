@@ -372,7 +372,7 @@ void Client::onServerJsonReceived(const QJsonObject &response)
 
 void Client::onNetworkStatusChanged()
 {
-    const NetworkManager &net = NetworkManager::instance();
+    NetworkManager &net = NetworkManager::instance();
     if (net.isConnected()) {
         if (m_checkoutPending && !m_pendingCheckoutPayload.isEmpty()) {
             // Reuse the same request_id after reconnect: the server's
