@@ -201,6 +201,7 @@ private slots:
         QVERIFY(saved.next());
         QCOMPARE(saved.value(QStringLiteral("food_name")).toString(), menu.first().name);
         QCOMPARE(saved.value(QStringLiteral("price_per_item")).toDouble(), menu.first().price);
+        saved.finish();
 
         int retryId = -1;
         double retryTotal = 0.0;
