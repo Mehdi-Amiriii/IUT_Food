@@ -761,27 +761,93 @@ int DataBaseHandler::createNewOrder(const QJsonObject &orderData)
 
 bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &items)
 {
-    if (!m_db.transaction()) {
-        qWarning() << "addOrderItems: cannot start transaction";
+    if (orderId <= 0 || items.isEmpty() || items.size() > 50 || !m_db.transaction())
+        return false;
+
+    QSqlQuery order(m_db);
+    order.prepare(QStringLiteral(
+        "SELECT restaurant_id, coupon_code FROM orders WHERE id = :id"));
+    order.bindValue(QStringLiteral(":id"), orderId);
+    if (!order.exec() || !order.next()) {
+        m_db.rollback();
+        return false;
+    }
+    const int restaurantId = order.value(QStringLiteral("restaurant_id")).toInt();
+    const QString couponCode = order.value(QStringLiteral("coupon_code")).toString().trimmed();
+    if (restaurantId <= 0) {
+        m_db.rollback();
         return false;
     }
 
-    QSqlQuery q(m_db);
-    q.prepare(QStringLiteral(
+    QSqlQuery menu(m_db);
+    menu.prepare(QStringLiteral(
+        "SELECT name, price FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
+    QSqlQuery insert(m_db);
+    insert.prepare(QStringLiteral(
         "INSERT INTO order_items (order_id, food_id, food_name, quantity, price_per_item) "
         "VALUES (:o, :f, :n, :q, :p)"));
-    for (const CartItem &item : items) {
-        q.bindValue(QStringLiteral(":o"), orderId);
-        q.bindValue(QStringLiteral(":f"), item.foodData[QLatin1String("id")].toInt());
-        q.bindValue(QStringLiteral(":n"), item.foodData[QLatin1String("name")].toString());
-        q.bindValue(QStringLiteral(":q"), item.quantity);
-        q.bindValue(QStringLiteral(":p"), item.foodData[QLatin1String("price")].toDouble());
-        if (!q.exec()) {
-            qWarning() << "addOrderItems failed:" << q.lastError().text();
+
+    double subtotal = 0.0;
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+        const int foodId = it.key();
+        const int quantity = it.value().quantity;
+        if (foodId <= 0 || quantity < 1 || quantity > 99) {
+            m_db.rollback();
+            return false;
+        }
+
+        menu.bindValue(QStringLiteral(":food"), foodId);
+        menu.bindValue(QStringLiteral(":restaurant"), restaurantId);
+        if (!menu.exec() || !menu.next()) {
+            m_db.rollback(); // unknown dish or dish owned by another restaurant
+            return false;
+        }
+
+        const QString name = menu.value(QStringLiteral("name")).toString();
+        const double price = menu.value(QStringLiteral("price")).toDouble();
+        if (price <= 0.0 || price > 1.0e12 || price != price) {
+            m_db.rollback();
+            return false;
+        }
+        subtotal += price * quantity;
+        if (subtotal > 1.0e14) {
+            m_db.rollback();
+            return false;
+        }
+
+        insert.bindValue(QStringLiteral(":o"), orderId);
+        insert.bindValue(QStringLiteral(":f"), foodId);
+        insert.bindValue(QStringLiteral(":n"), name);
+        insert.bindValue(QStringLiteral(":q"), quantity);
+        insert.bindValue(QStringLiteral(":p"), price);
+        if (!insert.exec()) {
+            qWarning() << "addOrderItems failed:" << insert.lastError().text();
             m_db.rollback();
             return false;
         }
     }
+
+    double discount = 0.0;
+    if (!couponCode.isEmpty()) {
+        const CouponResult coupon = validateCoupon(couponCode, subtotal);
+        if (!coupon.ok) {
+            m_db.rollback();
+            return false;
+        }
+        discount = coupon.discount;
+    }
+
+    QSqlQuery updateTotal(m_db);
+    updateTotal.prepare(QStringLiteral(
+        "UPDATE orders SET total_price = :total, discount = :discount WHERE id = :id"));
+    updateTotal.bindValue(QStringLiteral(":total"), subtotal - discount);
+    updateTotal.bindValue(QStringLiteral(":discount"), discount);
+    updateTotal.bindValue(QStringLiteral(":id"), orderId);
+    if (!updateTotal.exec() || updateTotal.numRowsAffected() != 1) {
+        m_db.rollback();
+        return false;
+    }
+
     return m_db.commit();
 }
 
