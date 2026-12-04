@@ -250,11 +250,11 @@ def main():
           f"order_id={order_id}, total={r.get('total_price')}")
 
     r = customer.request({"command": "place_order",
-                          "customer_id": 9999,  # someone else's basket
+                          "customer_id": 9999,  # ignored; identity comes from the session
                           "restaurant_id": pizza["id"],
                           "total_price": 1000, "items": []})
-    check("order for a foreign customer_id forbidden",
-          r.get("success") is False and r.get("error") == "forbidden", str(r)[:90])
+    check("forged customer_id does not bypass cart validation",
+          r.get("success") is False and r.get("error") == "invalid_items", str(r)[:90])
 
     # ---- scheduled reservation (v2.11) --------------------------------------
     # burger_bam never published a weekly plan, so a plain reservation
