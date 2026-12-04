@@ -775,8 +775,10 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         int orderId = -1;
         double finalTotal = 0.0;
         QString checkoutError;
+        const QString requestId =
+            request.value(QLatin1String("request_id")).toString().trimmed();
         const bool committed = m_dbHandler->placeOrderAtomically(
-            orderData, items, session.userId, &orderId, &finalTotal, &checkoutError);
+            orderData, items, session.userId, requestId, &orderId, &finalTotal, &checkoutError);
 
         response[QLatin1String("success")] = committed;
         response[QLatin1String("order_id")] = committed ? orderId : -1;
