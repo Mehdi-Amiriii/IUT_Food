@@ -115,6 +115,7 @@ bool DataBaseHandler::createTables()
         " status TEXT NOT NULL DEFAULT 'pending',"
         " created_at TEXT,"
         " scheduled_for TEXT DEFAULT '',"
+        " client_request_id TEXT DEFAULT '',"
         " review_submitted INTEGER DEFAULT 0,"
         " FOREIGN KEY(restaurant_id) REFERENCES users(id) ON DELETE CASCADE,"
         " FOREIGN KEY(customer_id)  REFERENCES users(id) ON DELETE CASCADE)",
@@ -207,6 +208,13 @@ bool DataBaseHandler::createTables()
     // Schema v4 (v2.11): scheduled reservations carry their pickup slot
     // on the order row itself; empty string = the ordinary order-now flow.
     addColumnIfMissing(QStringLiteral("orders"), QStringLiteral("scheduled_for TEXT DEFAULT ''"));
+    addColumnIfMissing(QStringLiteral("orders"), QStringLiteral("client_request_id TEXT DEFAULT ''"));
+    if (!q.exec(QStringLiteral(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_client_request "
+            "ON orders(customer_id, client_request_id) WHERE client_request_id <> ''"))) {
+        qWarning() << "createTables: cannot create idempotency index:" << q.lastError().text();
+        return false;
+    }
     return true;
 }
 
@@ -779,6 +787,31 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
         return false;
     }
 
+    QSqlQuery previous(m_db);
+    previous.prepare(QStringLiteral(
+        "SELECT id, total_price FROM orders WHERE customer_id = :customer "
+        "AND client_request_id = :request_id"));
+    previous.bindValue(QStringLiteral(":customer"), customerId);
+    previous.bindValue(QStringLiteral(":request_id"), requestId);
+    if (!previous.exec())
+        return fail(QStringLiteral("بررسی شناسه درخواست ناموفق بود."));
+    if (previous.next()) {
+        const int previousId = previous.value(QStringLiteral("id")).toInt();
+        const double previousTotal = previous.value(QStringLiteral("total_price")).toDouble();
+        if (!m_db.commit()) {
+            if (errorMessage)
+                *errorMessage = QStringLiteral("بازیابی سفارش قبلی ناموفق بود.");
+            return false;
+        }
+        if (orderId)
+            *orderId = previousId;
+        if (finalTotal)
+            *finalTotal = previousTotal;
+        if (errorMessage)
+            errorMessage->clear();
+        return true;
+    }
+
     QSqlQuery menu(m_db);
     menu.prepare(QStringLiteral(
         "SELECT name, price FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
@@ -853,8 +886,8 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
 
 bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
                                            const QMap<int, CartItem> &items, int customerId,
-                                           int *orderId, double *finalTotal,
-                                           QString *errorMessage)
+                                           const QString &requestId, int *orderId,
+                                           double *finalTotal, QString *errorMessage)
 {
     if (orderId)
         *orderId = -1;
@@ -872,7 +905,8 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
         orderData.value(QLatin1String("payment_method")).toString().trimmed();
     const QString couponCode =
         orderData.value(QLatin1String("coupon_code")).toString().trimmed();
-    if (customerId <= 0 || restaurantId <= 0 || items.isEmpty() || items.size() > 50 ||
+    if (requestId.trimmed().isEmpty() || requestId.size() > 64 || customerId <= 0 ||
+        restaurantId <= 0 || items.isEmpty() || items.size() > 50 ||
         (paymentMethod != QLatin1String("cash") && paymentMethod != QLatin1String("wallet"))) {
         if (errorMessage)
             *errorMessage = QStringLiteral("اطلاعات سفارش معتبر نیست.");
@@ -945,9 +979,9 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     QSqlQuery insertOrder(m_db);
     insertOrder.prepare(QStringLiteral(
         "INSERT INTO orders (restaurant_id, customer_id, total_price, status, created_at, "
-        "discount, coupon_code, payment_method, scheduled_for) "
+        "discount, coupon_code, payment_method, scheduled_for, client_request_id) "
         "VALUES (:restaurant, :customer, :total, 'pending', datetime('now','localtime'), "
-        ":discount, :coupon, :payment, :scheduled)"));
+        ":discount, :coupon, :payment, :scheduled, :request_id)"));
     insertOrder.bindValue(QStringLiteral(":restaurant"), restaurantId);
     insertOrder.bindValue(QStringLiteral(":customer"), customerId);
     insertOrder.bindValue(QStringLiteral(":total"), total);
@@ -956,6 +990,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     insertOrder.bindValue(QStringLiteral(":payment"), paymentMethod);
     insertOrder.bindValue(QStringLiteral(":scheduled"),
                           orderData.value(QLatin1String("scheduled_for")).toString());
+    insertOrder.bindValue(QStringLiteral(":request_id"), requestId);
     if (!insertOrder.exec())
         return fail(QStringLiteral("ثبت اطلاعات سفارش در پایگاه داده ناموفق بود."));
     const int newOrderId = insertOrder.lastInsertId().toInt();
