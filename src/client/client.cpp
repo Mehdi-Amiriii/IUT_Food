@@ -338,13 +338,17 @@ void Client::onServerJsonReceived(const QJsonObject &response)
     m_checkoutPending = false;
     m_pendingCheckoutPayload = QJsonObject();
 
-    // The order already exists on the server. This command only announces
-    // that committed order to the owning kitchen; it never creates a row.
-    QJsonObject announcement;
-    announcement[QLatin1String("command")] = QLatin1String("notify_order_placed");
-    announcement[QLatin1String("order_id")] = orderId;
-    announcement[QLatin1String("customer")] = m_username;
-    NetworkManager::instance().sendJson(announcement);
+    const QString orderStatus =
+        response.value(QLatin1String("status")).toString(QStringLiteral("pending"));
+    // The order already exists on the server. Only a still-pending order
+    // needs its first kitchen announcement after a lost-response retry.
+    if (orderStatus == QLatin1String("pending")) {
+        QJsonObject announcement;
+        announcement[QLatin1String("command")] = QLatin1String("notify_order_placed");
+        announcement[QLatin1String("order_id")] = orderId;
+        announcement[QLatin1String("customer")] = m_username;
+        NetworkManager::instance().sendJson(announcement);
+    }
 
     ShoppingCart *cart = ShoppingCart::getInstance();
     cart->clearCart();
@@ -360,7 +364,7 @@ void Client::onServerJsonReceived(const QJsonObject &response)
 
     if (m_trackerDialog)
         m_trackerDialog->close();
-    m_trackerDialog = new OrderTrackerDialog(orderId, QString(OrderStatus::Pending), this);
+    m_trackerDialog = new OrderTrackerDialog(orderId, orderStatus, this);
     m_trackerDialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(m_trackerDialog, &QObject::destroyed, this, [this]() { m_trackerDialog = nullptr; });
     m_trackerDialog->show();
