@@ -712,7 +712,6 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         orderData[QLatin1String("restaurant_id")] = restaurantId;
         orderData[QLatin1String("customer_id")] = session.userId;
         orderData[QLatin1String("payment_method")] = paymentMethod;
-        orderData[QLatin1String("total_price")] = total;
         orderData[QLatin1String("status")] = QString(OrderStatus::Pending);
         orderData[QLatin1String("created_at")] =
             QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd hh:mm:ss"));
@@ -767,66 +766,36 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             }
         }
 
-        // Optional coupon: validated + consumed server-side, the discount
-        // is stored with the order so every dashboard sees the same number.
-        const QString couponCode = request.value(QLatin1String("coupon_code")).toString().trimmed();
-        if (!couponCode.isEmpty()) {
-            const CouponResult coupon = m_dbHandler->validateCoupon(couponCode, total);
-            if (!coupon.ok) {
-                response[QLatin1String("success")] = false;
-                response[QLatin1String("error")] = coupon.message;
-                sendJson(response);
-                return;
-            }
-            orderData[QLatin1String("discount")] = coupon.discount;
-            orderData[QLatin1String("coupon_code")] = couponCode;
-            total -= coupon.discount;
-        }
-        orderData[QLatin1String("total_price")] = total;
+        // Coupon validation, canonical pricing, order creation, item snapshots,
+        // wallet debit and coupon consumption are committed as one DB transaction.
+        const QString couponCode =
+            request.value(QLatin1String("coupon_code")).toString().trimmed();
+        orderData[QLatin1String("coupon_code")] = couponCode;
 
-        const int orderId = m_dbHandler->createNewOrder(orderData);
-        if (orderId <= 0) {
-            response[QLatin1String("success")] = false;
-            sendJson(response);
-            return;
-        }
+        int orderId = -1;
+        double finalTotal = 0.0;
+        QString checkoutError;
+        const bool committed = m_dbHandler->placeOrderAtomically(
+            orderData, items, session.userId, &orderId, &finalTotal, &checkoutError);
 
-        const bool itemsSaved = m_dbHandler->addOrderItems(orderId, items);
-        if (!itemsSaved)
-            m_dbHandler->deleteOrder(orderId);
-        response[QLatin1String("success")] = itemsSaved;
-        response[QLatin1String("order_id")] = orderId;
-        response[QLatin1String("total_price")] = total;
-        if (!scheduledFor.isEmpty())
-            response[QLatin1String("scheduled_for")] = scheduledFor;
-        if (itemsSaved) {
+        response[QLatin1String("success")] = committed;
+        response[QLatin1String("order_id")] = committed ? orderId : -1;
+        if (committed) {
+            response[QLatin1String("total_price")] = finalTotal;
+            if (!scheduledFor.isEmpty())
+                response[QLatin1String("scheduled_for")] = scheduledFor;
+
             QJsonObject auditExtra{{QStringLiteral("order_id"), orderId},
-                                   {QStringLiteral("total"), total},
+                                   {QStringLiteral("total"), finalTotal},
                                    {QStringLiteral("ip"), peerAddress()}};
             if (!couponCode.isEmpty())
                 auditExtra[QStringLiteral("coupon")] = couponCode;
             if (!scheduledFor.isEmpty())
                 auditExtra[QStringLiteral("scheduled_for")] = scheduledFor;
             AUDIT(QStringLiteral("order_placed"), session.username, auditExtra);
-        }
-
-        // Wallet payment: atomic deduction, the order is marked cancelled
-        // when the balance turned out to be insufficient.
-        if (itemsSaved && orderData.value(QLatin1String("payment_method")).toString() ==
-                              QLatin1String("wallet")) {
-            if (!m_dbHandler->payFromWallet(session.userId, total, orderId)) {
-                m_dbHandler->updateOrderStatus(orderId, QString(OrderStatus::Cancelled));
-                response[QLatin1String("success")] = false;
-                response[QLatin1String("error")] = QStringLiteral("موجودی کیف پول کافی نیست.");
-            } else if (!couponCode.isEmpty()) {
-                const int couponId = m_dbHandler->findCouponId(couponCode);
-                if (couponId > 0)
-                    m_dbHandler->consumeCoupon(couponId);
-            }
-        } else if (itemsSaved && !couponCode.isEmpty()) {
-            const int couponId = m_dbHandler->findCouponId(couponCode);
-            if (couponId > 0)
-                m_dbHandler->consumeCoupon(couponId);
+        } else {
+            response[QLatin1String("error")] = checkoutError;
+            response[QLatin1String("message")] = checkoutError;
         }
         sendJson(response);
     } else if (command == QLatin1String("submit_review")) {
