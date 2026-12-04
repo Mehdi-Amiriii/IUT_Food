@@ -290,7 +290,6 @@ void Client::onShowCheckoutDialog()
     QJsonObject request;
     request[QLatin1String("command")] = QLatin1String("place_order");
     request[QLatin1String("request_id")] = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    request[QLatin1String("customer_id")] = m_userId;
     request[QLatin1String("restaurant_id")] = restaurantId;
     request[QLatin1String("payment_method")] = checkoutDialog.paymentMethod();
     request[QLatin1String("coupon_code")] = checkoutDialog.couponCode();
