@@ -663,5 +663,4 @@ void ProfilePanel::markOrderDelivered()
         {QStringLiteral("command"), QStringLiteral("update_order_status")},
         {QStringLiteral("order_id"), m_currentOrderId},
         {QStringLiteral("new_status"), QString(OrderStatus::Delivered)}});
-    statusBar()->showMessage(QStringLiteral("در حال تأیید تحویل سفارش…"), 0);
-}
+    }
