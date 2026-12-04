@@ -305,6 +305,26 @@ void ProfilePanel::reorderSelectedOrder()
         return;
     const int orderId = item->data(Qt::UserRole).toInt();
 
+    if (m_remoteOrders.contains(orderId)) {
+        const QJsonObject order = m_remoteOrders.value(orderId);
+        const int restaurantId = order.value(QLatin1String("restaurant_id")).toInt();
+        int added = 0;
+        for (const QJsonValue &value : order.value(QLatin1String("items")).toArray()) {
+            const QJsonObject row = value.toObject();
+            QJsonObject foodData{
+                {QStringLiteral("id"), row.value(QLatin1String("food_id")).toInt()},
+                {QStringLiteral("name"), row.value(QLatin1String("food_name")).toString()},
+                {QStringLiteral("price"), row.value(QLatin1String("price_per_item")).toDouble()},
+                {QStringLiteral("restaurant_id"), restaurantId}};
+            emit reorderRequested(foodData, row.value(QLatin1String("quantity")).toInt());
+            ++added;
+        }
+        if (added > 0)
+            QMessageBox::information(this, QStringLiteral("سفارش دوباره"),
+                                     QStringLiteral("%1 آیتم به سبد خرید اضافه شد.").arg(added));
+        return;
+    }
+
     int restaurantId = -1;
     QSqlQuery orderQuery = m_dbHandler->getOrderDetails(orderId);
     if (orderQuery.next())
@@ -494,23 +514,24 @@ QWidget *ProfilePanel::createOrderDetailPage()
     reviewTextEdit->setMaximumHeight(70);
     auto *submitReviewButton = new QPushButton(QStringLiteral("ثبت نهایی نظر"), ratingBox);
     connect(submitReviewButton, &QPushButton::clicked, this,
-            [this, ratingSpinBox, reviewTextEdit, ratingBox]() {
-                m_currentRating = ratingSpinBox->value();
-                // Save locally (always available) and mirror to the server when online.
-                if (m_dbHandler->submitReview(m_currentOrderId, m_currentRestaurantId, m_userId,
-                                              m_currentRating,
-                                              reviewTextEdit->toPlainText().trimmed())) {
-                    NetworkManager::instance().sendJson(QJsonObject{
-                        {QStringLiteral("command"), QStringLiteral("submit_review")},
-                        {QStringLiteral("order_id"), m_currentOrderId},
-                        {QStringLiteral("rating"), m_currentRating},
-                        {QStringLiteral("review_text"), reviewTextEdit->toPlainText().trimmed()}});
-                    ratingBox->setTitle(QStringLiteral("نظر شما ثبت شد؛ ممنون!"));
-                    ratingBox->setEnabled(false);
-                } else {
-                    QMessageBox::warning(this, QStringLiteral("خطا"),
-                                         QStringLiteral("ثبت نظر ناموفق بود."));
+            [this, ratingSpinBox, reviewTextEdit, submitReviewButton]() {
+                if (m_pendingReviewOrderId > 0)
+                    return;
+                NetworkManager &net = NetworkManager::instance();
+                if (!net.isConnected() || !net.hasSession()) {
+                    QMessageBox::warning(this, QStringLiteral("عدم اتصال"),
+                                         QStringLiteral("برای ثبت نظر باید به سرور متصل باشید."));
+                    return;
                 }
+                m_pendingReviewOrderId = m_currentOrderId;
+                m_pendingReviewRating = ratingSpinBox->value();
+                m_pendingReviewText = reviewTextEdit->toPlainText().trimmed();
+                submitReviewButton->setEnabled(false);
+                net.sendJson(QJsonObject{
+                    {QStringLiteral("command"), QStringLiteral("submit_review")},
+                    {QStringLiteral("order_id"), m_currentOrderId},
+                    {QStringLiteral("rating"), m_pendingReviewRating},
+                    {QStringLiteral("review_text"), m_pendingReviewText}});
             });
     ratingLayout->addRow(QStringLiteral("امتیاز شما:"), ratingSpinBox);
     ratingLayout->addRow(QStringLiteral("متن نظر:"), reviewTextEdit);
@@ -553,17 +574,28 @@ void ProfilePanel::loadOrderDetails(int orderId)
     double discount = 0.0;
     QString couponCode;
     bool alreadyReviewed = false;
-    QSqlQuery orderQuery = m_dbHandler->getOrderDetails(orderId);
-    if (orderQuery.next()) {
-        status = orderQuery.value(QStringLiteral("status")).toString();
-        m_currentRestaurantId = orderQuery.value(QStringLiteral("restaurant_id")).toInt();
-        alreadyReviewed = orderQuery.value(QStringLiteral("review_submitted")).toInt() == 1;
-        paymentMethod = orderQuery.value(QStringLiteral("payment_method")).toString();
-        discount = orderQuery.value(QStringLiteral("discount")).toDouble();
-        couponCode = orderQuery.value(QStringLiteral("coupon_code")).toString();
+    QJsonObject remoteOrder;
+    if (m_remoteOrders.contains(orderId)) {
+        remoteOrder = m_remoteOrders.value(orderId);
+        status = remoteOrder.value(QLatin1String("status")).toString();
+        m_currentRestaurantId = remoteOrder.value(QLatin1String("restaurant_id")).toInt();
+        alreadyReviewed = remoteOrder.value(QLatin1String("review_submitted")).toBool();
+        paymentMethod = remoteOrder.value(QLatin1String("payment_method")).toString();
+        discount = remoteOrder.value(QLatin1String("discount")).toDouble();
+        couponCode = remoteOrder.value(QLatin1String("coupon_code")).toString();
     } else {
-        m_currentRestaurantId = -1;
-        return;
+        QSqlQuery orderQuery = m_dbHandler->getOrderDetails(orderId);
+        if (orderQuery.next()) {
+            status = orderQuery.value(QStringLiteral("status")).toString();
+            m_currentRestaurantId = orderQuery.value(QStringLiteral("restaurant_id")).toInt();
+            alreadyReviewed = orderQuery.value(QStringLiteral("review_submitted")).toInt() == 1;
+            paymentMethod = orderQuery.value(QStringLiteral("payment_method")).toString();
+            discount = orderQuery.value(QStringLiteral("discount")).toDouble();
+            couponCode = orderQuery.value(QStringLiteral("coupon_code")).toString();
+        } else {
+            m_currentRestaurantId = -1;
+            return;
+        }
     }
 
     QWidget *detailPage = m_contentStack->widget(3);
@@ -591,13 +623,25 @@ void ProfilePanel::loadOrderDetails(int orderId)
     // Single pass over the items (the old build had a nested duplicate
     // loop that appended every item twice).
     itemsList->clear();
-    QSqlQuery itemsQuery = m_dbHandler->getOrderItems(orderId);
-    while (itemsQuery.next()) {
-        const QString name = itemsQuery.value(QStringLiteral("food_name")).toString();
-        const int quantity = itemsQuery.value(QStringLiteral("quantity")).toInt();
-        const double price = itemsQuery.value(QStringLiteral("price_per_item")).toDouble();
-        itemsList->addItem(
-            QStringLiteral("%1 ×%2 — %3 تومان").arg(name).arg(quantity).arg(price * quantity));
+    if (!remoteOrder.isEmpty()) {
+        const QJsonArray remoteItems = remoteOrder.value(QLatin1String("items")).toArray();
+        for (const QJsonValue &value : remoteItems) {
+            const QJsonObject item = value.toObject();
+            const QString name = item.value(QLatin1String("food_name")).toString();
+            const int quantity = item.value(QLatin1String("quantity")).toInt();
+            const double price = item.value(QLatin1String("price_per_item")).toDouble();
+            itemsList->addItem(
+                QStringLiteral("%1 ×%2 — %3 تومان").arg(name).arg(quantity).arg(price * quantity));
+        }
+    } else {
+        QSqlQuery itemsQuery = m_dbHandler->getOrderItems(orderId);
+        while (itemsQuery.next()) {
+            const QString name = itemsQuery.value(QStringLiteral("food_name")).toString();
+            const int quantity = itemsQuery.value(QStringLiteral("quantity")).toInt();
+            const double price = itemsQuery.value(QStringLiteral("price_per_item")).toDouble();
+            itemsList->addItem(
+                QStringLiteral("%1 ×%2 — %3 تومان").arg(name).arg(quantity).arg(price * quantity));
+        }
     }
 
     const bool canConfirmDelivery = (status == OrderStatus::Shipped);
@@ -618,22 +662,20 @@ void ProfilePanel::loadOrderDetails(int orderId)
 
 void ProfilePanel::markOrderDelivered()
 {
-    if (m_currentOrderId <= 0)
+    if (m_currentOrderId <= 0 || m_pendingStatusOrderId > 0)
         return;
 
-    if (!m_dbHandler->updateOrderStatus(m_currentOrderId, QString(OrderStatus::Delivered))) {
-        QMessageBox::warning(
-            this, QStringLiteral("خطا"),
-            QStringLiteral("به‌روزرسانی وضعیت ناموفق بود."));
+    NetworkManager &net = NetworkManager::instance();
+    if (!net.isConnected() || !net.hasSession()) {
+        QMessageBox::warning(this, QStringLiteral("عدم اتصال"),
+                             QStringLiteral("برای تأیید تحویل باید به سرور متصل باشید."));
         return;
     }
 
-    // Mirror the transition to the server so the restaurant dashboard and
-    // any other session stay in sync.
-    NetworkManager::instance().sendJson(
-        QJsonObject{{QStringLiteral("command"), QStringLiteral("update_order_status")},
-                    {QStringLiteral("order_id"), m_currentOrderId},
-                    {QStringLiteral("new_status"), QString(OrderStatus::Delivered)}});
-
-    loadOrderDetails(m_currentOrderId); // refresh the page (shows the review box now)
+    m_pendingStatusOrderId = m_currentOrderId;
+    net.sendJson(QJsonObject{
+        {QStringLiteral("command"), QStringLiteral("update_order_status")},
+        {QStringLiteral("order_id"), m_currentOrderId},
+        {QStringLiteral("new_status"), QString(OrderStatus::Delivered)}});
+    statusBar()->showMessage(QStringLiteral("در حال تأیید تحویل سفارش…"), 0);
 }
