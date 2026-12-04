@@ -167,6 +167,72 @@ private slots:
         QCOMPARE(details.value(QStringLiteral("total_price")).toDouble(), menu.first().price * 2);
     }
 
+    //! The network checkout ignores client prices, commits atomically and
+    //! returns the original order when the same request id is retried.
+    void atomicCheckoutIsAuthoritativeAndIdempotent()
+    {
+        auto &db = DataBaseHandler::instance();
+        const QVector<FoodItem> menu = db.getMenuForRestaurant(restaurantId());
+        QVERIFY(!menu.isEmpty());
+
+        CartItem forged;
+        forged.foodData = QJsonObject{{"id", menu.first().id},
+                                      {"name", QStringLiteral("forged free dish")},
+                                      {"price", 0.01}};
+        forged.quantity = 2;
+        QMap<int, CartItem> items;
+        items.insert(menu.first().id, forged);
+
+        QJsonObject orderData;
+        orderData[QLatin1String("restaurant_id")] = restaurantId();
+        orderData[QLatin1String("payment_method")] = QStringLiteral("cash");
+
+        int firstId = -1;
+        double firstTotal = 0.0;
+        QString error;
+        QVERIFY2(db.placeOrderAtomically(orderData, items, customerId(),
+                                         QStringLiteral("test-request-atomic-1"),
+                                         &firstId, &firstTotal, &error),
+                 qPrintable(error));
+        QVERIFY(firstId > 0);
+        QCOMPARE(firstTotal, menu.first().price * 2);
+
+        QSqlQuery saved = db.getOrderItems(firstId);
+        QVERIFY(saved.next());
+        QCOMPARE(saved.value(QStringLiteral("food_name")).toString(), menu.first().name);
+        QCOMPARE(saved.value(QStringLiteral("price_per_item")).toDouble(), menu.first().price);
+
+        int retryId = -1;
+        double retryTotal = 0.0;
+        QVERIFY2(db.placeOrderAtomically(orderData, items, customerId(),
+                                         QStringLiteral("test-request-atomic-1"),
+                                         &retryId, &retryTotal, &error),
+                 qPrintable(error));
+        QCOMPARE(retryId, firstId);
+        QCOMPARE(retryTotal, firstTotal);
+
+        QJsonObject walletOrder = orderData;
+        walletOrder[QLatin1String("payment_method")] = QStringLiteral("wallet");
+        const int beforeFailedPayment = [&db, this]() {
+            QSqlQuery q = db.getOrdersForCustomer(customerId());
+            int count = 0;
+            while (q.next())
+                ++count;
+            return count;
+        }();
+        int failedId = -1;
+        double failedTotal = 0.0;
+        QVERIFY(!db.placeOrderAtomically(walletOrder, items, customerId(),
+                                         QStringLiteral("test-request-wallet-fail"),
+                                         &failedId, &failedTotal, &error));
+        QCOMPARE(db.getWalletBalance(customerId()), 0.0);
+        QSqlQuery after = db.getOrdersForCustomer(customerId());
+        int afterCount = 0;
+        while (after.next())
+            ++afterCount;
+        QCOMPARE(afterCount, beforeFailedPayment);
+    }
+
     //! Driving an order through the whole pipeline — every step must be a
     //! canonical status, and anything else is rejected.
     void statusTransitions()
