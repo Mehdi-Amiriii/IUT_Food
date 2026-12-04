@@ -785,6 +785,16 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
     return m_db.commit();
 }
 
+bool DataBaseHandler::deleteOrder(int orderId)
+{
+    if (orderId <= 0)
+        return false;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("DELETE FROM orders WHERE id = :id"));
+    q.bindValue(QStringLiteral(":id"), orderId);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
 bool DataBaseHandler::updateOrderStatus(int orderId, const QString &newStatus)
 {
     if (!OrderStatus::isValid(newStatus)) {
@@ -807,8 +817,23 @@ bool DataBaseHandler::updateOrderStatus(int orderId, const QString &newStatus)
 bool DataBaseHandler::submitReview(int orderId, int restaurantId, int customerId, int rating,
                                    const QString &comment)
 {
-    if (!m_db.transaction())
+    if (orderId <= 0 || restaurantId <= 0 || customerId <= 0 || rating < 1 || rating > 5 ||
+        comment.size() > 2000 || !m_db.transaction())
         return false;
+
+    // Enforce delivery and ownership in the data layer too, because reviews
+    // can be submitted by local clients without going through the TCP server.
+    QSqlQuery eligible(m_db);
+    eligible.prepare(QStringLiteral(
+        "SELECT 1 FROM orders WHERE id = :o AND restaurant_id = :r AND customer_id = :c "
+        "AND status = 'delivered' AND COALESCE(review_submitted, 0) = 0"));
+    eligible.bindValue(QStringLiteral(":o"), orderId);
+    eligible.bindValue(QStringLiteral(":r"), restaurantId);
+    eligible.bindValue(QStringLiteral(":c"), customerId);
+    if (!eligible.exec() || !eligible.next()) {
+        m_db.rollback();
+        return false;
+    }
 
     QSqlQuery insert(m_db);
     insert.prepare(QStringLiteral(
@@ -828,7 +853,7 @@ bool DataBaseHandler::submitReview(int orderId, int restaurantId, int customerId
     QSqlQuery flag(m_db);
     flag.prepare(QStringLiteral("UPDATE orders SET review_submitted = 1 WHERE id = :id"));
     flag.bindValue(QStringLiteral(":id"), orderId);
-    if (!flag.exec()) {
+    if (!flag.exec() || flag.numRowsAffected() != 1) {
         m_db.rollback();
         return false;
     }
