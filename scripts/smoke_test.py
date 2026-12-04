@@ -369,11 +369,17 @@ def main():
     r = admin.request({"command": "get_orders"})
     check("get_orders (all)", len(r["data"]) >= 3, f"n={len(r['data'])}")
 
-    # ---- status transition + push notification -----------------------------
+    # ---- role-specific status transition + push notification ---------------
     _ = customer.drain(0.4)  # clear old traffic
-    r = admin.request({"command": "update_order_status",
-                       "order_id": order_id, "new_status": "confirmed"})
-    check("update_order_status", r.get("success") is True)
+    r = customer.request({"command": "update_order_status",
+                          "order_id": order_id, "new_status": "delivered"})
+    check("customer cannot skip to delivered",
+          r.get("success") is False and r.get("error") == "invalid_status_transition",
+          str(r)[:90])
+
+    r = restaurant.request({"command": "update_order_status",
+                            "order_id": order_id, "new_status": "confirmed"})
+    check("restaurant confirms its own pending order", r.get("success") is True, str(r)[:90])
 
     push = customer.drain(1.5)
     status_push = [m for m in push if m.get("type") == "order_status_update_notification"]
@@ -456,6 +462,12 @@ def main():
     check("unverified top-up does not change balance",
           abs(r.get("balance", 0) - balance0) < 0.01,
           f"{balance0} -> {r.get('balance')}")
+
+    r = customer.request({"command": "pay_from_wallet", "user_id": 2,
+                          "amount": 1, "order_id": order_id})
+    check("standalone wallet debit rejected",
+          r.get("success") is False and r.get("error") == "order_payment_required",
+          str(r)[:100])
 
     # ---- coupons (schema v3) ------------------------------------------------
     r = customer.request({"command": "create_coupon", "code": "HAX",
