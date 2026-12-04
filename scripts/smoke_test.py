@@ -235,15 +235,19 @@ def main():
     # ---- place order ----------------------------------------------------
     pizza = next(x for x in restaurants if x["name"] == "پیتزا پاردیس")
     customer_id = 2  # demo_customer
-    items = [{"id": 5, "name": "پیتزا پپرونی", "price": 320000, "quantity": 1},
-             {"id": 7, "name": "سیب‌زمینی سرخ‌کرده", "price": 90000, "quantity": 2}]
+    # Deliberately forged client prices and total: the server must use its menu.
+    items = [{"id": 5, "name": "پیتزا پپرونی", "price": 1, "quantity": 1},
+             {"id": 7, "name": "سیب‌زمینی سرخ‌کرده", "price": 1, "quantity": 2}]
     r = customer.request({"command": "place_order",
                           "customer_id": customer_id,
                           "restaurant_id": pizza["id"],
                           "total_price": 500000,
                           "items": items})
     order_id = r.get("order_id", -1)
-    check("place_order", r.get("success") is True and order_id > 0, f"order_id={order_id}")
+    check("place_order ignores forged prices",
+          r.get("success") is True and order_id > 0
+          and abs(r.get("total_price", 0) - 500000) < 0.01,
+          f"order_id={order_id}, total={r.get('total_price')}")
 
     r = customer.request({"command": "place_order",
                           "customer_id": 9999,  # someone else's basket
@@ -444,11 +448,13 @@ def main():
           r.get("success") is False and r.get("error") == "forbidden", str(r)[:90])
 
     r = customer.request({"command": "charge_wallet", "user_id": 2, "amount": 150000})
-    check("charge_wallet", r.get("success") is True)
+    check("unverified wallet top-up rejected",
+          r.get("success") is False and r.get("error") == "verified_payment_required",
+          str(r)[:100])
 
     r = customer.request({"command": "get_wallet_balance", "user_id": 2})
-    check("wallet balance increased",
-          abs(r.get("balance", 0) - (balance0 + 150000)) < 0.01,
+    check("unverified top-up does not change balance",
+          abs(r.get("balance", 0) - balance0) < 0.01,
           f"{balance0} -> {r.get('balance')}")
 
     # ---- coupons (schema v3) ------------------------------------------------
@@ -459,7 +465,7 @@ def main():
           r.get("success") is False and r.get("error") == "forbidden", str(r)[:90])
 
     r = admin.request({"command": "create_coupon", "code": "SMOKE10",
-                       "kind": "percent", "value": 10, "min_order": 100000,
+                       "kind": "percent", "value": 10, "min_order": 0,
                        "max_uses": 5, "expires_at": ""})
     check("create_coupon", r.get("success") is True)
 
@@ -474,17 +480,17 @@ def main():
     # wallet order with a coupon through place_order (server-side flow)
     r = customer.request({"command": "place_order",
                           "customer_id": 2, "restaurant_id": pizza["id"],
-                          "total_price": 200000, "payment_method": "wallet",
+                          "total_price": 1, "payment_method": "wallet",
                           "coupon_code": "SMOKE10",
-                          "items": [{"id": 5, "name": "پیتزا پپرونی",
-                                     "price": 200000, "quantity": 1}]})
-    check("place_order wallet+coupon",
-          r.get("success") is True and abs(r.get("total_price", 0) - 180000) < 0.01,
+                          "items": [{"id": 7, "name": "forged name",
+                                     "price": 1, "quantity": 2}]})
+    check("place_order wallet uses canonical price and coupon",
+          r.get("success") is True and abs(r.get("total_price", 0) - 162000) < 0.01,
           str(r)[:120])
 
     r = customer.request({"command": "get_wallet_balance", "user_id": 2})
-    check("wallet deducted",
-          abs(r.get("balance", 0) - (balance0 + 150000 - 180000)) < 0.01,
+    check("wallet deducted by canonical total",
+          abs(r.get("balance", 0) - (balance0 - 162000)) < 0.01,
           str(r)[:80])
 
     # overdraw attempt must fail and cancel the order
