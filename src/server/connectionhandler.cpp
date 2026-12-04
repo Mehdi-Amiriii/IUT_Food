@@ -557,23 +557,34 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
     } else if (command == QLatin1String("update_order_status")) {
         const int orderId = request.value(QLatin1String("order_id")).toInt();
         const QString newStatus = request.value(QLatin1String("new_status")).toString();
-
-        // Ownership: admins may steer any order; a restaurant only its
-        // own; a customer only confirms/cancels an order it placed.
-        bool allowed = isAdmin;
-        if (!allowed && session.role == QLatin1String("restaurant"))
-            allowed = orderBelongsToRestaurant(orderId, session.userId);
-        if (!allowed && session.role == QLatin1String("customer")) {
-            QSqlQuery details = m_dbHandler->getOrderDetails(orderId);
-            allowed = details.next() &&
-                      details.value(QStringLiteral("customer_id")).toInt() == session.userId;
+        QSqlQuery details = m_dbHandler->getOrderDetails(orderId);
+        if (!details.next()) {
+            response[QLatin1String("success")] = false;
+            response[QLatin1String("error")] = QLatin1String("order_not_found");
+            sendJson(response);
+            return;
         }
-        if (!allowed) {
+
+        const int ownerId = session.role == QLatin1String("restaurant")
+                                ? details.value(QStringLiteral("restaurant_id")).toInt()
+                                : details.value(QStringLiteral("customer_id")).toInt();
+        if (!isAdmin && ownerId != session.userId) {
             forbid(response, "This order does not belong to your session.");
             return;
         }
 
-        response[QLatin1String("success")] = m_dbHandler->updateOrderStatus(orderId, newStatus);
+        const QString currentStatus = details.value(QStringLiteral("status")).toString();
+        if (!OrderStatus::isAllowedTransition(session.role, currentStatus, newStatus)) {
+            response[QLatin1String("success")] = false;
+            response[QLatin1String("error")] = QLatin1String("invalid_status_transition");
+            sendJson(response);
+            return;
+        }
+
+        // Local-first clients may already have written the same status to
+        // their shared DB. Treat that exact state as an idempotent mirror.
+        response[QLatin1String("success")] =
+            (currentStatus == newStatus) || m_dbHandler->updateOrderStatus(orderId, newStatus);
         sendJson(response);
         if (response.value(QLatin1String("success")).toBool())
             emit orderStatusChanged(orderId, newStatus, this);
@@ -591,14 +602,12 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         if (command == QLatin1String("get_wallet_balance")) {
             response[QLatin1String("balance")] = m_dbHandler->getWalletBalance(userId);
         } else if (command == QLatin1String("charge_wallet")) {
-            const double amount = request.value(QLatin1String("amount")).toDouble();
-            response[QLatin1String("success")] = m_dbHandler->chargeWallet(
-                userId, amount, request.value(QLatin1String("note")).toString());
-            // v2.5: money in, money out - both directions are audited.
-            if (response.value(QLatin1String("success")).toBool())
-                AUDIT(QStringLiteral("wallet_topup"), session.username,
-                      QJsonObject({{QStringLiteral("amount"), amount},
-                                   {QStringLiteral("ip"), peerAddress()}}));
+            // A client cannot mint wallet credit. Top-ups need a verified
+            // payment-provider callback; the old command accepted any amount.
+            response[QLatin1String("success")] = false;
+            response[QLatin1String("error")] = QLatin1String("verified_payment_required");
+            response[QLatin1String("message")] =
+                QLatin1String("Wallet top-ups require a verified payment.");
         } else {
             const double amount = request.value(QLatin1String("amount")).toDouble();
             response[QLatin1String("success")] = m_dbHandler->payFromWallet(
