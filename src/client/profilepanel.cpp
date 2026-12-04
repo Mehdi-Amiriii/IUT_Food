@@ -201,7 +201,10 @@ QWidget *ProfilePanel::createWalletPage()
     m_walletBalanceLabel->setStyleSheet(QStringLiteral("font-size: 22px; font-weight: bold;"));
     balanceLayout->addWidget(m_walletBalanceLabel);
 
-    auto *chargeButton = new QPushButton(QStringLiteral("شارژ کیف پول"), balanceBox);
+    auto *chargeButton =
+        new QPushButton(QStringLiteral("شارژ آزمایشی کیف پول (بدون پرداخت واقعی)"), balanceBox);
+    chargeButton->setToolTip(
+        QStringLiteral("این قابلیت فقط برای آزمایش است و پرداخت بانکی واقعی انجام نمی‌دهد."));
     balanceLayout->addWidget(chargeButton);
     layout->addWidget(balanceBox);
 
