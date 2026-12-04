@@ -170,6 +170,27 @@ private slots:
         QVERIFY(found);
     }
 
+    //! Reviews are accepted only after delivery and only once per order.
+    void reviewRequiresDeliveredOrder()
+    {
+        auto &db = DataBaseHandler::instance();
+        QJsonObject orderData;
+        orderData[QLatin1String("restaurant_id")] = restaurantId();
+        orderData[QLatin1String("customer_id")] = customerId();
+        orderData[QLatin1String("total_price")] = 250'000.0;
+        orderData[QLatin1String("status")] = QString(OrderStatus::Pending);
+        const int orderId = db.createNewOrder(orderData);
+        QVERIFY(orderId > 0);
+
+        QVERIFY(!db.submitReview(orderId, restaurantId(), customerId(), 5,
+                                 QStringLiteral("too early")));
+        QVERIFY(db.updateOrderStatus(orderId, QString(OrderStatus::Delivered)));
+        QVERIFY(db.submitReview(orderId, restaurantId(), customerId(), 5,
+                                QStringLiteral("delivered successfully")));
+        QVERIFY(!db.submitReview(orderId, restaurantId(), customerId(), 4,
+                                 QStringLiteral("duplicate")));
+    }
+
     //! v2.4: every freshly opened database runs in WAL mode so readers
     //! never block writers.  WAL is recorded in the file header, so it
     //! also holds for databases created by an older release and opened
