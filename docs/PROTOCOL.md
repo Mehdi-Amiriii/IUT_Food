@@ -95,7 +95,8 @@ session; ownership checks read the database.
 | any session | `get_restaurants`, `validate_coupon`, `get_meal_plan`, `logout` | valid token |
 | any session (scoped) | `get_menu_items_for_restaurant` | admins and customers read any menu; a restaurant session only its own |
 | any session (self) | `get_wallet_balance`, `get_wallet_transactions` | wallet identity is derived from the authenticated session; client-supplied `user_id` is ignored |
-| customer (self) | `get_my_orders`, `place_order`, `submit_review`, `update_profile` | order ownership is derived from the authenticated session; client-supplied customer IDs are not authoritative |
+| customer (self) | `get_my_orders`, `place_order`, `submit_review` | order ownership is derived from the authenticated session; client-supplied customer IDs are not authoritative |
+| customer (self) | `update_profile` | the requested `user_id` must match the authenticated session |
 | chat room / order party | `send_chat_message`, `notify_order_placed` | caller must be the order's customer or its restaurant; pushes travel only between those parties |
 | restaurant (own) | `add_menu_item`, `update_menu_item`, `delete_menu_item`, `get_orders_for_restaurant`, `set_meal_plan` | order-list scope is derived from the session; menu and meal-plan mutations verify restaurant ownership |
 | restaurant + customer | `update_order_status` | restaurants: pending→confirmed/cancelled, confirmed→shipped; customers: pending→cancelled or shipped→delivered; admins may set any valid state |
@@ -234,9 +235,9 @@ price. `"published": false` marks a restaurant that never set one.
 
 ## 3. Ordering
 
-Order states move through the canonical machine
-`pending → confirmed → shipped → delivered` (`cancelled` is reserved).
-The UI translates them to Persian via `orderstatus.h`.
+Order states use the canonical vocabulary `pending`, `confirmed`, `shipped`,
+`delivered` and `cancelled`. Role-specific transitions are enforced by the
+server. The UI translates them to Persian via `orderstatus.h`.
 
 ### `get_my_orders`
 Returns the authenticated customer's order history, including each order's
