@@ -297,8 +297,8 @@ void Client::onShowCheckoutDialog()
     request[QLatin1String("items")] = requestedItems;
 
     // Keep the exact request (including its idempotency key) until the
-    // server answers. If the socket reconnects, retrying this same payload
-    // cannot create a duplicate order.
+    // server answers. If the connection is restored, the same payload can
+    // be retried without creating or charging a duplicate order.
     m_pendingCheckoutPayload = request;
     m_checkoutPending = true;
     net.sendJson(m_pendingCheckoutPayload);
@@ -373,22 +373,29 @@ void Client::onNetworkStatusChanged()
 {
     NetworkManager &net = NetworkManager::instance();
     if (net.isConnected()) {
+        // v2.8: pinned link state - and the TLS badge when the socket is
+        // actually encrypted, so the demo screenshots prove it.
+        m_connLabel->setText(net.isUsingTls() ? QStringLiteral("متصل به سرور (TLS)")
+                                              : QStringLiteral("متصل به سرور"));
         if (m_checkoutPending && !m_pendingCheckoutPayload.isEmpty()) {
             // Reuse the same request_id after reconnect: the server's
             // idempotency key makes this safe even if the previous reply was lost.
             net.sendJson(m_pendingCheckoutPayload);
             statusBar()->showMessage(QStringLiteral("در حال پیگیری ثبت سفارش روی سرور…"), 0);
+        } else {
+            statusBar()->showMessage(QStringLiteral("اتصال به سرور برقرار شد."), 3000);
         }
-        // v2.8: pinned link state - and the TLS badge when the socket is
-        // actually encrypted, so the demo screenshots prove it.
-        m_connLabel->setText(net.isUsingTls() ? QStringLiteral("متصل به سرور (TLS)")
-                                              : QStringLiteral("متصل به سرور"));
-        statusBar()->showMessage(QStringLiteral("اتصال به سرور برقرار شد."), 3000);
     } else {
         m_connLabel->setText(QStringLiteral("آفلاین"));
-        statusBar()->showMessage(
-            QStringLiteral("آفلاین — برای ثبت سفارش باید اتصال به سرور برقرار باشد."),
-            6000);
+        if (m_checkoutPending) {
+            statusBar()->showMessage(
+                QStringLiteral("اتصال قطع شد؛ نتیجه سفارش هنوز مشخص نیست و درخواست برای پیگیری نگه داشته شده است."),
+                0);
+        } else {
+            statusBar()->showMessage(
+                QStringLiteral("آفلاین — برای ثبت سفارش باید اتصال به سرور برقرار باشد."),
+                6000);
+        }
     }
 }
 
