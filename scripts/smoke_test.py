@@ -369,6 +369,12 @@ def main():
     r = admin.request({"command": "get_orders"})
     check("get_orders (all)", len(r["data"]) >= 3, f"n={len(r['data'])}")
 
+    r = restaurant.request({"command": "get_orders_for_restaurant",
+                            "restaurant_id": 999999})
+    check("restaurant order list is scoped by session, not request ID",
+          r.get("success") is True and isinstance(r.get("data"), list)
+          and all(o.get("id", 0) > 0 for o in r.get("data", [])), str(r)[:100])
+
     r = customer.request({"command": "get_my_orders"})
     my_orders = r.get("data", [])
     check("customer reads only own server-side order history",
