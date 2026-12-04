@@ -133,6 +133,40 @@ private slots:
         QCOMPARE(total, 700'000.0);
     }
 
+    //! Item names and prices supplied by the cart are not authoritative.
+    void orderItemsUseAuthoritativeMenuPrices()
+    {
+        auto &db = DataBaseHandler::instance();
+        const QVector<FoodItem> menu = db.getMenuForRestaurant(restaurantId());
+        QVERIFY(!menu.isEmpty());
+
+        QJsonObject orderData;
+        orderData[QLatin1String("restaurant_id")] = restaurantId();
+        orderData[QLatin1String("customer_id")] = customerId();
+        orderData[QLatin1String("total_price")] = 1.0; // deliberately forged
+        orderData[QLatin1String("status")] = QString(OrderStatus::Pending);
+        const int orderId = db.createNewOrder(orderData);
+        QVERIFY(orderId > 0);
+
+        CartItem forged;
+        forged.foodData = QJsonObject{{"id", menu.first().id},
+                                      {"name", QStringLiteral("Free food")},
+                                      {"price", 0.01}};
+        forged.quantity = 2;
+        QMap<int, CartItem> items;
+        items.insert(menu.first().id, forged);
+        QVERIFY(db.addOrderItems(orderId, items));
+
+        QSqlQuery saved = db.getOrderItems(orderId);
+        QVERIFY(saved.next());
+        QCOMPARE(saved.value(QStringLiteral("food_name")).toString(), menu.first().name);
+        QCOMPARE(saved.value(QStringLiteral("price_per_item")).toDouble(), menu.first().price);
+
+        QSqlQuery details = db.getOrderDetails(orderId);
+        QVERIFY(details.next());
+        QCOMPARE(details.value(QStringLiteral("total_price")).toDouble(), menu.first().price * 2);
+    }
+
     //! Driving an order through the whole pipeline — every step must be a
     //! canonical status, and anything else is rejected.
     void statusTransitions()
