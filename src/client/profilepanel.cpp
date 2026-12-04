@@ -25,8 +25,15 @@ ProfilePanel::ProfilePanel(DataBaseHandler *dbHandler, int userId, const QString
 {
     setLayoutDirection(Qt::RightToLeft);
     setFixedSize(580, 560);
-    connect(&NetworkManager::instance(), &NetworkManager::jsonReceived,
-            this, &ProfilePanel::onServerJsonReceived);
+    NetworkManager &net = NetworkManager::instance();
+    connect(&net, &NetworkManager::jsonReceived, this, &ProfilePanel::onServerJsonReceived);
+    connect(&net, &NetworkManager::sessionEstablished, this,
+            [this](bool success, const QString &role, int) {
+                if (success && role == QLatin1String("customer")) {
+                    refreshHistory();
+                    refreshWallet();
+                }
+            });
     setupUi();
 }
 
