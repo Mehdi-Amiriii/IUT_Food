@@ -734,6 +734,18 @@ QSqlQuery DataBaseHandler::getOrderDetails(int orderId)
 
 //! Uses the denormalised food_name snapshot so history stays readable
 //! even after a dish is removed from the menu.
+QSqlQuery DataBaseHandler::getOrderByRequestId(int customerId, const QString &requestId)
+{
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral(
+        "SELECT id, total_price, status, scheduled_for FROM orders "
+        "WHERE customer_id = :customer AND client_request_id = :request_id"));
+    q.bindValue(QStringLiteral(":customer"), customerId);
+    q.bindValue(QStringLiteral(":request_id"), requestId);
+    q.exec();
+    return q;
+}
+
 QSqlQuery DataBaseHandler::getOrderItems(int orderId)
 {
     QSqlQuery q(m_db);
