@@ -594,11 +594,8 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
     else if (command == QLatin1String("get_wallet_balance") ||
              command == QLatin1String("charge_wallet") ||
              command == QLatin1String("pay_from_wallet")) {
-        const int userId = request.value(QLatin1String("user_id")).toInt();
-        if (userId != session.userId) {
-            forbid(response, "Wallet access is limited to the session's own user.");
-            return;
-        }
+        // Derive the wallet owner exclusively from the authenticated session.
+        const int userId = session.userId;
         if (command == QLatin1String("get_wallet_balance")) {
             response[QLatin1String("balance")] = m_dbHandler->getWalletBalance(userId);
         } else if (command == QLatin1String("get_wallet_transactions")) {
@@ -679,8 +676,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
     } else if (command == QLatin1String("place_order")) {
         // Only a customer session may place an order. Never trust a client-supplied
         // customer id, price, food name or payment method.
-        if (session.role != QLatin1String("customer") ||
-            request.value(QLatin1String("customer_id")).toInt() != session.userId) {
+        if (session.role != QLatin1String("customer")) {
             forbid(response, "Only the signed-in customer can place an order.");
             return;
         }
