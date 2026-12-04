@@ -795,6 +795,7 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
     }
     const int restaurantId = order.value(QStringLiteral("restaurant_id")).toInt();
     const QString couponCode = order.value(QStringLiteral("coupon_code")).toString().trimmed();
+    order.finish();
     if (restaurantId <= 0) {
         m_db.rollback();
         return false;
@@ -826,6 +827,7 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
 
         const QString name = menu.value(QStringLiteral("name")).toString();
         const double price = menu.value(QStringLiteral("price")).toDouble();
+        menu.finish();
         if (price <= 0.0 || price > 1.0e12 || price != price) {
             m_db.rollback();
             return false;
@@ -858,6 +860,8 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
         discount = coupon.discount;
     }
 
+    insert.finish();
+
     QSqlQuery updateTotal(m_db);
     updateTotal.prepare(QStringLiteral(
         "UPDATE orders SET total_price = :total, discount = :discount WHERE id = :id"));
@@ -868,6 +872,7 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
         m_db.rollback();
         return false;
     }
+    updateTotal.finish();
 
     return m_db.commit();
 }
@@ -1136,6 +1141,7 @@ bool DataBaseHandler::submitReview(int orderId, int restaurantId, int customerId
         m_db.rollback();
         return false;
     }
+    eligible.finish();
 
     QSqlQuery insert(m_db);
     insert.prepare(QStringLiteral(
@@ -1151,6 +1157,7 @@ bool DataBaseHandler::submitReview(int orderId, int restaurantId, int customerId
         m_db.rollback();
         return false;
     }
+    insert.finish();
 
     QSqlQuery flag(m_db);
     flag.prepare(QStringLiteral("UPDATE orders SET review_submitted = 1 WHERE id = :id"));
@@ -1159,6 +1166,7 @@ bool DataBaseHandler::submitReview(int orderId, int restaurantId, int customerId
         m_db.rollback();
         return false;
     }
+    flag.finish();
 
     return m_db.commit();
 }
@@ -1202,6 +1210,7 @@ bool DataBaseHandler::chargeWallet(int userId, double amount, const QString &not
         m_db.rollback();
         return false;
     }
+    upd.finish();
 
     QSqlQuery tx(m_db);
     tx.prepare(
@@ -1214,6 +1223,7 @@ bool DataBaseHandler::chargeWallet(int userId, double amount, const QString &not
         m_db.rollback();
         return false;
     }
+    tx.finish();
     return m_db.commit();
 }
 
@@ -1236,6 +1246,7 @@ bool DataBaseHandler::payFromWallet(int userId, double amount, int orderId)
         m_db.rollback(); // insufficient funds (or unknown user)
         return false;
     }
+    upd.finish();
 
     QSqlQuery tx(m_db);
     tx.prepare(QStringLiteral(
@@ -1248,6 +1259,7 @@ bool DataBaseHandler::payFromWallet(int userId, double amount, int orderId)
         m_db.rollback();
         return false;
     }
+    tx.finish();
     return m_db.commit();
 }
 
@@ -1422,6 +1434,7 @@ bool DataBaseHandler::replaceMealPlan(int restaurantId, const QHash<int, QList<i
                 m_db.rollback();
                 return false;
             }
+            belongsToRestaurant.finish();
         }
     }
 
@@ -1433,6 +1446,7 @@ bool DataBaseHandler::replaceMealPlan(int restaurantId, const QHash<int, QList<i
         m_db.rollback();
         return false;
     }
+    clear.finish();
 
     QSqlQuery insert(m_db);
     insert.prepare(QStringLiteral("INSERT INTO meal_plans (restaurant_id, food_id, weekday) "
@@ -1449,6 +1463,7 @@ bool DataBaseHandler::replaceMealPlan(int restaurantId, const QHash<int, QList<i
             }
         }
     }
+    insert.finish();
 
     if (!m_db.commit()) {
         m_db.rollback();
