@@ -111,8 +111,13 @@ public:
     QSqlQuery getOrdersForCustomer(int customerId);
     QSqlQuery getOrderDetails(int orderId);
     QSqlQuery getOrderItems(int orderId);
-    int createNewOrder(const QJsonObject &orderData); //!< returns the new row id
+    int createNewOrder(const QJsonObject &orderData); //!< legacy/local helper; returns the new row id
     bool addOrderItems(int orderId, const QMap<int, CartItem> &items);
+    //! Server-side checkout: validates menu/coupon/wallet and commits order,
+    //! items, coupon use and wallet debit as one SQLite transaction.
+    bool placeOrderAtomically(const QJsonObject &orderData, const QMap<int, CartItem> &items,
+                              int customerId, int *orderId, double *finalTotal,
+                              QString *errorMessage = nullptr);
     bool deleteOrder(int orderId);
     bool updateOrderStatus(int orderId, const QString &newStatus);
 
