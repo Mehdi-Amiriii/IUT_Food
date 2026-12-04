@@ -5,6 +5,7 @@
 
 #include <QDebug>
 #include <QFormLayout>
+#include <QJsonArray>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -24,6 +25,8 @@ ProfilePanel::ProfilePanel(DataBaseHandler *dbHandler, int userId, const QString
 {
     setLayoutDirection(Qt::RightToLeft);
     setFixedSize(580, 560);
+    connect(&NetworkManager::instance(), &NetworkManager::jsonReceived,
+            this, &ProfilePanel::onServerJsonReceived);
     setupUi();
 }
 
@@ -31,6 +34,14 @@ void ProfilePanel::refreshHistory()
 {
     if (!m_historyList || !m_dbHandler)
         return;
+
+    NetworkManager &net = NetworkManager::instance();
+    if (net.isConnected() && net.hasSession()) {
+        m_historyList->clear();
+        m_historyList->addItem(QStringLiteral("در حال دریافت تاریخچه از سرور…"));
+        net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_my_orders")}});
+        return;
+    }
 
     m_historyList->clear();
 
@@ -69,6 +80,18 @@ void ProfilePanel::refreshWallet()
 {
     if (!m_dbHandler)
         return;
+    NetworkManager &net = NetworkManager::instance();
+    if (net.isConnected() && net.hasSession()) {
+        if (m_walletBalanceLabel)
+            m_walletBalanceLabel->setText(QStringLiteral("در حال دریافت موجودی…"));
+        if (m_walletTxList)
+            m_walletTxList->clear();
+        net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_wallet_balance")},
+                                 {QStringLiteral("user_id"), m_userId}});
+        net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_wallet_transactions")},
+                                 {QStringLiteral("user_id"), m_userId}});
+        return;
+    }
     if (m_walletBalanceLabel)
         m_walletBalanceLabel->setText(
             QStringLiteral("%1 تومان")
@@ -90,6 +113,129 @@ void ProfilePanel::refreshWallet()
                            .arg(QString::number(amount, 'f', 0));
             text += QStringLiteral("  (%1)").arg(tx.value(QStringLiteral("created_at")).toString());
             m_walletTxList->addItem(text);
+        }
+    }
+}
+
+void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
+{
+    const QString command = response.value(QLatin1String("command")).toString();
+    if (command == QLatin1String("get_my_orders") &&
+        response.value(QLatin1String("success")).toBool()) {
+        m_remoteOrders.clear();
+        if (m_historyList)
+            m_historyList->clear();
+        const QJsonArray orders = response.value(QLatin1String("data")).toArray();
+        for (const QJsonValue &value : orders) {
+            const QJsonObject order = value.toObject();
+            const int orderId = order.value(QLatin1String("id")).toInt();
+            if (orderId <= 0)
+                continue;
+            m_remoteOrders.insert(orderId, order);
+
+            QString displayText =
+                QStringLiteral("سفارش #%1 — %2 — وضعیت: %3")
+                    .arg(orderId)
+                    .arg(order.value(QLatin1String("restaurant_name")).toString(),
+                         OrderStatus::toPersian(order.value(QLatin1String("status")).toString()));
+            const QString scheduledFor =
+                order.value(QLatin1String("scheduled_for")).toString();
+            if (!scheduledFor.isEmpty())
+                displayText += QStringLiteral(" — تحویل رزروشده: %1").arg(scheduledFor);
+            const double discount = order.value(QLatin1String("discount")).toDouble();
+            if (discount > 0.0)
+                displayText += QStringLiteral(" — تخفیف: %1 تومان")
+                                   .arg(QString::number(discount, 'f', 0));
+            if (order.value(QLatin1String("payment_method")).toString() ==
+                QLatin1String("wallet"))
+                displayText += QStringLiteral(" — کیف پول");
+            auto *item = new QListWidgetItem(displayText, m_historyList);
+            item->setData(Qt::UserRole, orderId);
+        }
+        if (m_historyList && orders.isEmpty())
+            m_historyList->addItem(QStringLiteral("هنوز سفارشی ثبت نکرده‌اید."));
+        return;
+    }
+
+    if (command == QLatin1String("get_wallet_balance") && m_walletBalanceLabel) {
+        m_walletBalanceLabel->setText(
+            QStringLiteral("%1 تومان")
+                .arg(QString::number(response.value(QLatin1String("balance")).toDouble(), 'f', 0)));
+        return;
+    }
+
+    if (command == QLatin1String("get_wallet_transactions") && m_walletTxList &&
+        response.value(QLatin1String("success")).toBool()) {
+        m_walletTxList->clear();
+        const QJsonArray transactions = response.value(QLatin1String("data")).toArray();
+        for (const QJsonValue &value : transactions) {
+            const QJsonObject tx = value.toObject();
+            const double amount = tx.value(QLatin1String("amount")).toDouble();
+            const int orderId = tx.value(QLatin1String("order_id")).toInt();
+            const QString kind = tx.value(QLatin1String("kind")).toString();
+            QString text = (kind == QLatin1String("topup"))
+                               ? QStringLiteral("شارژ کیف پول — %1 تومان")
+                                     .arg(QString::number(amount, 'f', 0))
+                               : QStringLiteral("پرداخت سفارش #%1 — %2 تومان")
+                                     .arg(orderId)
+                                     .arg(QString::number(amount, 'f', 0));
+            text += QStringLiteral(" (%1)").arg(tx.value(QLatin1String("created_at")).toString());
+            m_walletTxList->addItem(text);
+        }
+        return;
+    }
+
+    if (command == QLatin1String("update_order_status") &&
+        m_pendingStatusOrderId > 0) {
+        const int orderId = m_pendingStatusOrderId;
+        m_pendingStatusOrderId = -1;
+        if (response.value(QLatin1String("success")).toBool()) {
+            if (m_remoteOrders.contains(orderId)) {
+                QJsonObject order = m_remoteOrders.value(orderId);
+                order[QLatin1String("status")] = QString(OrderStatus::Delivered);
+                m_remoteOrders.insert(orderId, order);
+            }
+            loadOrderDetails(orderId);
+        } else {
+            QMessageBox::warning(this, QStringLiteral("خطا"),
+                                 response.value(QLatin1String("message")).toString().isEmpty()
+                                     ? QStringLiteral("سرور تغییر وضعیت سفارش را نپذیرفت.")
+                                     : response.value(QLatin1String("message")).toString());
+            loadOrderDetails(orderId);
+        }
+        return;
+    }
+
+    if (command == QLatin1String("submit_review") && m_pendingReviewOrderId > 0) {
+        const int orderId = m_pendingReviewOrderId;
+        m_pendingReviewOrderId = -1;
+        if (response.value(QLatin1String("success")).toBool()) {
+            if (m_remoteOrders.contains(orderId)) {
+                QJsonObject order = m_remoteOrders.value(orderId);
+                order[QLatin1String("review_submitted")] = true;
+                m_remoteOrders.insert(orderId, order);
+            }
+            loadOrderDetails(orderId);
+            QMessageBox::information(this, QStringLiteral("ثبت نظر"),
+                                     QStringLiteral("نظر شما با موفقیت ثبت شد."));
+        } else {
+            loadOrderDetails(orderId);
+            QMessageBox::warning(this, QStringLiteral("ثبت نظر"),
+                                 QStringLiteral("سرور نتوانست نظر را ثبت کند."));
+        }
+        return;
+    }
+
+    if (response.value(QLatin1String("type")).toString() ==
+        QLatin1String("order_status_update_notification")) {
+        const QJsonObject data = response.value(QLatin1String("data")).toObject();
+        const int orderId = data.value(QLatin1String("order_id")).toInt();
+        if (m_remoteOrders.contains(orderId)) {
+            QJsonObject order = m_remoteOrders.value(orderId);
+            order[QLatin1String("status")] = data.value(QLatin1String("new_status")).toString();
+            m_remoteOrders.insert(orderId, order);
+            if (orderId == m_currentOrderId)
+                loadOrderDetails(orderId);
         }
     }
 }
