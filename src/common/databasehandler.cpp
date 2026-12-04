@@ -712,9 +712,9 @@ QSqlQuery DataBaseHandler::getOrdersForRestaurant(int restaurantId)
 QSqlQuery DataBaseHandler::getOrdersForCustomer(int customerId)
 {
     QSqlQuery &q = statement(
-        QStringLiteral("SELECT o.id, o.status, o.total_price, o.created_at, o.review_submitted, "
-                       "o.discount, o.coupon_code, o.payment_method, o.scheduled_for, "
-                       "u.name AS restaurant_name "
+        QStringLiteral("SELECT o.id, o.restaurant_id, o.status, o.total_price, o.created_at, "
+                       "o.review_submitted, o.discount, o.coupon_code, o.payment_method, "
+                       "o.scheduled_for, u.name AS restaurant_name "
                        "FROM orders o JOIN users u ON o.restaurant_id = u.id "
                        "WHERE o.customer_id = :c ORDER BY o.id DESC"));
     q.bindValue(QStringLiteral(":c"), customerId);
