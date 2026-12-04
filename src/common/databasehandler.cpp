@@ -787,34 +787,6 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
         return false;
     }
 
-    if (!requestId.isEmpty()) {
-        QSqlQuery previous(m_db);
-        previous.prepare(QStringLiteral(
-            "SELECT id, total_price FROM orders WHERE customer_id = :customer "
-            "AND client_request_id = :request_id"));
-        previous.bindValue(QStringLiteral(":customer"), customerId);
-        previous.bindValue(QStringLiteral(":request_id"), requestId);
-        if (!previous.exec())
-            return fail(QStringLiteral("بررسی شناسه درخواست ناموفق بود."));
-        if (previous.next()) {
-            const int previousId = previous.value(QStringLiteral("id")).toInt();
-            const double previousTotal = previous.value(QStringLiteral("total_price")).toDouble();
-            previous.finish();
-            if (!m_db.commit()) {
-                if (errorMessage)
-                    *errorMessage = QStringLiteral("بازیابی سفارش قبلی ناموفق بود.");
-                return false;
-            }
-            if (orderId)
-                *orderId = previousId;
-            if (finalTotal)
-                *finalTotal = previousTotal;
-            if (errorMessage)
-                errorMessage->clear();
-            return true;
-        }
-    }
-
     QSqlQuery menu(m_db);
     menu.prepare(QStringLiteral(
         "SELECT name, price FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
@@ -936,6 +908,36 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     restaurant.bindValue(QStringLiteral(":id"), restaurantId);
     if (!restaurant.exec() || !restaurant.next())
         return fail(QStringLiteral("رستوران معتبر یا فعال نیست."));
+    restaurant.finish();
+
+    if (!requestId.isEmpty()) {
+        QSqlQuery previous(m_db);
+        previous.prepare(QStringLiteral(
+            "SELECT id, total_price FROM orders WHERE customer_id = :customer "
+            "AND client_request_id = :request_id"));
+        previous.bindValue(QStringLiteral(":customer"), customerId);
+        previous.bindValue(QStringLiteral(":request_id"), requestId);
+        if (!previous.exec())
+            return fail(QStringLiteral("بررسی شناسه درخواست ناموفق بود."));
+        if (previous.next()) {
+            const int previousId = previous.value(QStringLiteral("id")).toInt();
+            const double previousTotal = previous.value(QStringLiteral("total_price")).toDouble();
+            previous.finish();
+            if (!m_db.commit()) {
+                m_db.rollback();
+                if (errorMessage)
+                    *errorMessage = QStringLiteral("بازیابی سفارش قبلی ناموفق بود.");
+                return false;
+            }
+            if (orderId)
+                *orderId = previousId;
+            if (finalTotal)
+                *finalTotal = previousTotal;
+            if (errorMessage)
+                errorMessage->clear();
+            return true;
+        }
+    }
 
     QSqlQuery menu(m_db);
     menu.prepare(QStringLiteral(
@@ -1058,6 +1060,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     }
 
     if (!m_db.commit()) {
+        m_db.rollback();
         if (errorMessage)
             *errorMessage = QStringLiteral("ثبت نهایی سفارش ناموفق بود.");
         return false;
