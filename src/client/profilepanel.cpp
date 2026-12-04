@@ -368,9 +368,10 @@ QWidget *ProfilePanel::createWalletPage()
     balanceLayout->addWidget(m_walletBalanceLabel);
 
     auto *chargeButton =
-        new QPushButton(QStringLiteral("شارژ آزمایشی کیف پول (بدون پرداخت واقعی)"), balanceBox);
+        new QPushButton(QStringLiteral("شارژ کیف پول (درگاه پرداخت هنوز فعال نیست)"), balanceBox);
     chargeButton->setToolTip(
-        QStringLiteral("این قابلیت فقط برای آزمایش است و پرداخت بانکی واقعی انجام نمی‌دهد."));
+        QStringLiteral("برای جلوگیری از افزایش موجودی بدون پرداخت واقعی، شارژ کیف پول غیرفعال است."));
+    chargeButton->setEnabled(false);
     balanceLayout->addWidget(chargeButton);
     layout->addWidget(balanceBox);
 
@@ -378,22 +379,7 @@ QWidget *ProfilePanel::createWalletPage()
     m_walletTxList = new QListWidget(page);
     layout->addWidget(m_walletTxList, 1);
 
-    connect(chargeButton, &QPushButton::clicked, this, [this]() {
-        bool ok = false;
-        const double amount = QInputDialog::getDouble(this, QStringLiteral("شارژ کیف پول"),
-                                                      QStringLiteral("مبلغ (تومان):"), 100000,
-                                                      10000, 50000000, 1000, &ok);
-        if (!ok)
-            return;
-        if (!m_dbHandler->chargeWallet(m_userId, amount, QStringLiteral("شارژ دستی"))) {
-            QMessageBox::warning(this, QStringLiteral("خطا"),
-                                 QStringLiteral("شارژ کیف پول ناموفق بود."));
-            return;
-        }
-        refreshWallet();
-        QMessageBox::information(this, QStringLiteral("شارژ شد"),
-                                 QStringLiteral("کیف پول شما با موفقیت شارژ شد"));
-    });
+
 
     return page;
 }
