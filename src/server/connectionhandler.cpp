@@ -609,15 +609,12 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             response[QLatin1String("message")] =
                 QLatin1String("Wallet top-ups require a verified payment.");
         } else {
-            const double amount = request.value(QLatin1String("amount")).toDouble();
-            response[QLatin1String("success")] = m_dbHandler->payFromWallet(
-                userId, amount, request.value(QLatin1String("order_id")).toInt());
-            if (response.value(QLatin1String("success")).toBool())
-                AUDIT(QStringLiteral("wallet_paid"), session.username,
-                      QJsonObject({{QStringLiteral("amount"), amount},
-                                   {QStringLiteral("order_id"),
-                                    request.value(QLatin1String("order_id")).toInt()},
-                                   {QStringLiteral("ip"), peerAddress()}}));
+            // Wallet debits are coupled to order creation below so the amount,
+            // owner and order id cannot be chosen independently by a client.
+            response[QLatin1String("success")] = false;
+            response[QLatin1String("error")] = QLatin1String("order_payment_required");
+            response[QLatin1String("message")] =
+                QLatin1String("Wallet payment must be part of a validated order.");
         }
         sendJson(response);
     } else if (command == QLatin1String("place_order")) {
