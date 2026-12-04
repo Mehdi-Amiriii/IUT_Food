@@ -1299,7 +1299,8 @@ bool DataBaseHandler::consumeCoupon(int couponId)
         "UPDATE coupons SET used_count = used_count + 1 "
         "WHERE id = :id AND is_active = 1 "
         "AND (max_uses = 0 OR used_count < max_uses) "
-        "AND (expires_at IS NULL OR expires_at = '' OR expires_at >= datetime('now','localtime'))"));
+        "AND (expires_at IS NULL OR expires_at = '' "
+        "OR expires_at >= datetime('now','localtime'))"));
     q.bindValue(QStringLiteral(":id"), couponId);
     return q.exec() && q.numRowsAffected() > 0;
 }
