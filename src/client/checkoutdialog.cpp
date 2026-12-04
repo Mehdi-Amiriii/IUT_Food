@@ -120,7 +120,7 @@ void CheckoutDialog::onApplyCoupon()
 
     QMessageBox::information(
         this, QStringLiteral("کد تخفیف"),
-        QStringLiteral("کد تخفیف همراه سفارش به سرور ارسال می‌شود و در صورت معتبر بودن اعمال خواهد شد."));
+        QStringLiteral("کد تخفیف همراه سفارش به سرور ارسال می‌شود؛ ""اعمال آن به تأیید سرور بستگی دارد."));
 }
 
 void CheckoutDialog::refreshTotals()
