@@ -54,7 +54,8 @@ Client::Client(int userId, const QString &username, DataBaseHandler *dbHandler, 
 
     // Live connection feedback in the status bar.
     NetworkManager &net = NetworkManager::instance();
-    net.connectToServer();
+    // LoginDialog already established the configured host/TLS connection.
+    // Do not overwrite those settings with localhost defaults here.
     connect(&net, &NetworkManager::connected, this, &Client::onNetworkStatusChanged);
     connect(&net, &NetworkManager::disconnected, this, &Client::onNetworkStatusChanged);
     connect(&net, &NetworkManager::connectionError, this, [this](const QString &message) {
