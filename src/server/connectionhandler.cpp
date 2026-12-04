@@ -674,8 +674,8 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             const QJsonObject submitted = value.toObject();
             const int foodId = submitted.value(QLatin1String("id")).toInt();
             const int quantity = submitted.value(QLatin1String("quantity")).toInt();
-            if (foodId <= 0 || quantity < 1 || quantity > 99 ||
-                seenFoodIds.contains(foodId) || !menuById.contains(foodId)) {
+            if (foodId <= 0 || quantity < 1 || quantity > 99 || seenFoodIds.contains(foodId) ||
+                !menuById.contains(foodId)) {
                 response[QLatin1String("success")] = false;
                 response[QLatin1String("error")] = QLatin1String("invalid_items");
                 sendJson(response);
@@ -691,11 +691,10 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
                 return;
             }
             total += food.price * quantity;
-            QJsonObject canonicalItem{
-                {QStringLiteral("id"), food.id},
-                {QStringLiteral("name"), food.name},
-                {QStringLiteral("price"), food.price},
-                {QStringLiteral("quantity"), quantity}};
+            QJsonObject canonicalItem{{QStringLiteral("id"), food.id},
+                                      {QStringLiteral("name"), food.name},
+                                      {QStringLiteral("price"), food.price},
+                                      {QStringLiteral("quantity"), quantity}};
             itemsJson.append(canonicalItem);
             CartItem item;
             item.foodData = canonicalItem;
