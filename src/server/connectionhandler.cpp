@@ -608,7 +608,8 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
                     {QStringLiteral("amount"), query.value(QStringLiteral("amount")).toDouble()},
                     {QStringLiteral("kind"), query.value(QStringLiteral("kind")).toString()},
                     {QStringLiteral("order_id"), query.value(QStringLiteral("order_id")).toInt()},
-                    {QStringLiteral("created_at"), query.value(QStringLiteral("created_at")).toString()}});
+                    {QStringLiteral("created_at"),
+                     query.value(QStringLiteral("created_at")).toString()}});
             }
             response[QLatin1String("success")] = true;
             response[QLatin1String("data")] = transactions;
@@ -664,8 +665,10 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             while (itemQuery.next()) {
                 orderItems.append(QJsonObject{
                     {QStringLiteral("food_id"), itemQuery.value(QStringLiteral("food_id")).toInt()},
-                    {QStringLiteral("food_name"), itemQuery.value(QStringLiteral("food_name")).toString()},
-                    {QStringLiteral("quantity"), itemQuery.value(QStringLiteral("quantity")).toInt()},
+                    {QStringLiteral("food_name"),
+                     itemQuery.value(QStringLiteral("food_name")).toString()},
+                    {QStringLiteral("quantity"),
+                     itemQuery.value(QStringLiteral("quantity")).toInt()},
                     {QStringLiteral("price_per_item"),
                      itemQuery.value(QStringLiteral("price_per_item")).toDouble()}});
             }
