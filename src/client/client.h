@@ -39,6 +39,7 @@ private slots:
     void onShowCheckoutDialog();
 
     void onNetworkStatusChanged();
+    void onServerJsonReceived(const QJsonObject &response);
     void onServerVersionReceived(const QString &version);
     void onOutdatedClient(const QString &serverVersion);
     void onOrderStatusUpdated(const QJsonObject &orderData);
@@ -66,6 +67,8 @@ private:
     QMenu *m_cartMenu = nullptr;
     OrderTrackerDialog *m_trackerDialog = nullptr;
     QAction *m_themeAction = nullptr;
+    bool m_checkoutPending = false;
+    QJsonObject m_pendingCheckoutPayload;
 };
 
 #endif // CLIENT_H

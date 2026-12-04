@@ -97,68 +97,61 @@ double CheckoutDialog::finalTotal() const
 
 void CheckoutDialog::onApplyCoupon()
 {
-    if (!m_dbHandler)
-        return;
-
     const QString code = ui->couponEdit->text().trimmed();
     if (code.isEmpty()) {
         QMessageBox::information(this, QStringLiteral("کد تخفیف"),
                                  QStringLiteral("ابتدا یک کد تخفیف وارد کنید."));
         return;
     }
-
-    const CouponResult result = m_dbHandler->validateCoupon(code, m_baseTotal);
-    if (!result.ok) {
-        QMessageBox::warning(this, QStringLiteral("کد تخفیف"), result.message);
+    if (code.size() > 64) {
+        QMessageBox::warning(this, QStringLiteral("کد تخفیف"),
+                             QStringLiteral("طول کد تخفیف بیش از حد مجاز است."));
         return;
     }
 
-    m_discount = result.discount;
-    m_couponId = result.couponId;
+    // The local database is only a cache. The server validates and consumes
+    // the coupon in the same transaction that creates the order.
+    m_discount = 0.0;
+    m_couponId = -1;
     m_couponCode = code.toUpper();
     ui->couponEdit->setEnabled(false);
     ui->applyCouponButton->setEnabled(false);
     refreshTotals();
 
-    QMessageBox::information(this, QStringLiteral("کد تخفیف"), result.message);
+    QMessageBox::information(
+        this, QStringLiteral("کد تخفیف"),
+        QStringLiteral(
+            "کد تخفیف همراه سفارش به سرور ارسال می‌شود؛ "
+            "اعمال آن به تأیید سرور بستگی دارد."));
 }
 
 void CheckoutDialog::refreshTotals()
 {
     const bool wallet = (paymentMethod() == QLatin1String("wallet"));
 
-    if (m_discount > 0)
-        ui->discountLabel->setText(QStringLiteral("تخفیف (%1): %2 تومان")
-                                       .arg(m_couponCode)
-                                       .arg(QString::number(m_discount, 'f', 0)));
-    ui->discountLabel->setVisible(m_discount > 0);
+    if (!m_couponCode.isEmpty())
+        ui->discountLabel->setText(
+            QStringLiteral(
+                "کد تخفیف %1 پس از بررسی سرور اعمال می‌شود.")
+                .arg(m_couponCode));
+    ui->discountLabel->setVisible(!m_couponCode.isEmpty());
 
-    double balance = 0.0;
-    if (wallet && m_dbHandler)
-        balance = m_dbHandler->getWalletBalance(m_userId);
-    ui->walletBalanceLabel->setText(
-        QStringLiteral("موجودی کیف پول: %1 تومان").arg(QString::number(balance, 'f', 0)));
+    ui->walletBalanceLabel->setText(QStringLiteral(
+        "موجودی نهایی کیف پول در سرور بررسی می‌شود."));
     ui->walletBalanceLabel->setVisible(wallet);
 
     ui->finalPriceLabel->setText(
-        QStringLiteral("مبلغ قابل پرداخت: %1 تومان").arg(QString::number(finalTotal(), 'f', 0)));
+        QStringLiteral("مبلغ پایه: %1 تومان (تخفیف احتمالی پس از بررسی سرور)")
+            .arg(QString::number(m_baseTotal, 'f', 0)));
 
-    // Block the purchase when the wallet cannot cover the total.
-    const bool walletShort = wallet && (balance < finalTotal());
+    // This balance is only a local display/cache. The server checks the
+    // authoritative balance during the atomic checkout transaction.
+    ui->walletBalanceLabel->setStyleSheet(
+        QStringLiteral("color: %1; font-size: 12px;")
+            .arg(wallet ? QStringLiteral("#1e9e5b") : QStringLiteral("#888888")));
     if (auto *okButton = ui->buttonBox->button(QDialogButtonBox::Ok)) {
-        okButton->setEnabled(!walletShort);
-        okButton->setToolTip(
-            walletShort ? QStringLiteral("موجودی کیف پول کافی نیست — ابتدا کیف پول را شارژ کنید.")
-                        : QString());
-    }
-    if (walletShort) {
-        ui->walletBalanceLabel->setStyleSheet(
-            QStringLiteral("color: #d93025; font-size: 12px; font-weight: bold;"));
-        ui->walletBalanceLabel->setText(
-            QStringLiteral("هشدار: موجودی کافی نیست — لطفاً از پروفایل، کیف پول را شارژ کنید."));
-    } else {
-        ui->walletBalanceLabel->setStyleSheet(
-            QStringLiteral("color: %1; font-size: 12px;")
-                .arg(wallet ? QStringLiteral("#1e9e5b") : QStringLiteral("#888888")));
+        okButton->setEnabled(true);
+        okButton->setToolTip(QStringLiteral(
+            "موجودی نهایی هنگام ثبت سفارش در سرور بررسی می‌شود."));
     }
 }

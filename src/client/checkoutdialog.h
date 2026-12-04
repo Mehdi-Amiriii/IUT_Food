@@ -15,9 +15,8 @@ class CheckoutDialog;
 /*!
  * Modal order summary shown right before the payment is confirmed.
  *
- * v2 additions: coupon codes (validated live against the coupons table)
- * and wallet payment with a visible balance check - the OK button stays
- * disabled while the wallet cannot cover the discounted total.
+ * v2 additions: coupon codes and wallet payment. The server validates
+ * coupons and the authoritative wallet balance during atomic checkout.
  *
  * v2.11 addition: an optional pickup-slot reservation ("رزرو برای زمان
  * دیگر") with a calendar picker clamped to the same rules the server

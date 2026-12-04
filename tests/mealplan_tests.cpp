@@ -158,8 +158,8 @@ private slots:
         QVERIFY(db.addFoodItem(otherKitchen, QStringLiteral("Other Dish"), 75'000.0,
                                QStringLiteral("not ours")));
         QSqlQuery foodQuery;
-        QVERIFY(foodQuery.exec(QStringLiteral("SELECT id FROM foods WHERE restaurant_id = %1")
-                                   .arg(otherKitchen)));
+        QVERIFY(foodQuery.exec(
+            QStringLiteral("SELECT id FROM foods WHERE restaurant_id = %1").arg(otherKitchen)));
         QVERIFY(foodQuery.next());
         const int foreignFoodId = foodQuery.value(0).toInt();
 
