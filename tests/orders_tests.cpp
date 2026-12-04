@@ -69,6 +69,22 @@ private slots:
         QVERIFY(!OrderStatus::isValid(QStringLiteral("delivered ")));
         QVERIFY(!OrderStatus::isValid(QStringLiteral("Unknown")));
         QCOMPARE(OrderStatus::toPersian(QStringLiteral("mystery")), QStringLiteral("mystery"));
+
+        QVERIFY(OrderStatus::isAllowedTransition(QStringLiteral("restaurant"),
+                                                 QStringLiteral("pending"),
+                                                 QStringLiteral("confirmed")));
+        QVERIFY(OrderStatus::isAllowedTransition(QStringLiteral("restaurant"),
+                                                 QStringLiteral("confirmed"),
+                                                 QStringLiteral("shipped")));
+        QVERIFY(!OrderStatus::isAllowedTransition(QStringLiteral("customer"),
+                                                  QStringLiteral("pending"),
+                                                  QStringLiteral("delivered")));
+        QVERIFY(OrderStatus::isAllowedTransition(QStringLiteral("customer"),
+                                                 QStringLiteral("shipped"),
+                                                 QStringLiteral("delivered")));
+        QVERIFY(!OrderStatus::isAllowedTransition(QStringLiteral("restaurant"),
+                                                  QStringLiteral("shipped"),
+                                                  QStringLiteral("delivered")));
     }
 
     //! The happy path: order + items are stored, names are snapshotted
