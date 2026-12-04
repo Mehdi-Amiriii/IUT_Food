@@ -241,7 +241,7 @@ def main():
     r = customer.request({"command": "place_order",
                           "customer_id": customer_id,
                           "restaurant_id": pizza["id"],
-                          "total_price": 500000,
+                          "total_price": 1,
                           "items": items})
     order_id = r.get("order_id", -1)
     check("place_order ignores forged prices",
