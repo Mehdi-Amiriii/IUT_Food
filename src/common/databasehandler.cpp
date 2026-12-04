@@ -1165,8 +1165,28 @@ bool DataBaseHandler::replaceMealPlan(int restaurantId, const QHash<int, QList<i
             return false; // the same dish twice on one day
     }
 
-    if (!m_db.transaction())
+    if (!validateRestaurant(restaurantId) || !m_db.transaction())
         return false;
+
+    // A meal plan may only reference dishes belonging to this restaurant.
+    // Validate before deleting the currently published plan.
+    QSqlQuery belongsToRestaurant(m_db);
+    belongsToRestaurant.prepare(QStringLiteral(
+        "SELECT 1 FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
+    for (auto it = plan.constBegin(); it != plan.constEnd(); ++it) {
+        for (const int foodId : it.value()) {
+            if (foodId <= 0) {
+                m_db.rollback();
+                return false;
+            }
+            belongsToRestaurant.bindValue(QStringLiteral(":food"), foodId);
+            belongsToRestaurant.bindValue(QStringLiteral(":restaurant"), restaurantId);
+            if (!belongsToRestaurant.exec() || !belongsToRestaurant.next()) {
+                m_db.rollback();
+                return false;
+            }
+        }
+    }
 
     QSqlQuery clear(m_db);
     clear.prepare(QStringLiteral("DELETE FROM meal_plans WHERE restaurant_id = :r"));
