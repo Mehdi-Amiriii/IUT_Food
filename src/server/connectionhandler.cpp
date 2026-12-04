@@ -638,8 +638,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             request.value(QLatin1String("payment_method")).toString().trimmed();
         if (paymentMethod.isEmpty())
             paymentMethod = QStringLiteral("cash");
-        if (paymentMethod != QLatin1String("cash") &&
-            paymentMethod != QLatin1String("wallet")) {
+        if (paymentMethod != QLatin1String("cash") && paymentMethod != QLatin1String("wallet")) {
             response[QLatin1String("success")] = false;
             response[QLatin1String("error")] = QLatin1String("invalid_payment_method");
             sendJson(response);
