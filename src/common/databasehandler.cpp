@@ -208,7 +208,8 @@ bool DataBaseHandler::createTables()
     // Schema v4 (v2.11): scheduled reservations carry their pickup slot
     // on the order row itself; empty string = the ordinary order-now flow.
     addColumnIfMissing(QStringLiteral("orders"), QStringLiteral("scheduled_for TEXT DEFAULT ''"));
-    addColumnIfMissing(QStringLiteral("orders"), QStringLiteral("client_request_id TEXT DEFAULT ''"));
+    addColumnIfMissing(QStringLiteral("orders"),
+                       QStringLiteral("client_request_id TEXT DEFAULT ''"));
     if (!q.exec(QStringLiteral(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_client_request "
             "ON orders(customer_id, client_request_id) WHERE client_request_id <> ''"))) {
