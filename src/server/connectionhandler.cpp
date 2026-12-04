@@ -686,6 +686,35 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             return;
         }
 
+        const QString requestId =
+            request.value(QLatin1String("request_id")).toString().trimmed();
+        if (!requestId.isEmpty()) {
+            QSqlQuery previous = m_dbHandler->getOrderByRequestId(session.userId, requestId);
+            if (!previous.isActive()) {
+                response[QLatin1String("success")] = false;
+                response[QLatin1String("error")] = QLatin1String("idempotency_lookup_failed");
+                sendJson(response);
+                return;
+            }
+            if (previous.next()) {
+                response[QLatin1String("success")] = true;
+                response[QLatin1String("order_id")] =
+                    previous.value(QStringLiteral("id")).toInt();
+                response[QLatin1String("total_price")] =
+                    previous.value(QStringLiteral("total_price")).toDouble();
+                response[QLatin1String("status")] =
+                    previous.value(QStringLiteral("status")).toString();
+                const QString previousSchedule =
+                    previous.value(QStringLiteral("scheduled_for")).toString();
+                if (!previousSchedule.isEmpty())
+                    response[QLatin1String("scheduled_for")] = previousSchedule;
+                previous.finish();
+                sendJson(response);
+                return;
+            }
+            previous.finish();
+        }
+
         const int restaurantId = request.value(QLatin1String("restaurant_id")).toInt();
         if (!m_dbHandler->validateRestaurant(restaurantId)) {
             response[QLatin1String("success")] = false;
@@ -835,8 +864,6 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         int orderId = -1;
         double finalTotal = 0.0;
         QString checkoutError;
-        const QString requestId =
-            request.value(QLatin1String("request_id")).toString().trimmed();
         const bool committed = m_dbHandler->placeOrderAtomically(
             orderData, items, session.userId, requestId, &orderId, &finalTotal, &checkoutError);
 
