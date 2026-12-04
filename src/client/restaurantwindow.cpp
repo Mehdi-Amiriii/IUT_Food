@@ -335,7 +335,8 @@ void RestaurantWindow::refreshOrdersFromServer()
     NetworkManager &net = NetworkManager::instance();
     if (!net.isConnected() || !net.hasSession())
         return;
-    net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_orders_for_restaurant")}});
+    net.sendJson(QJsonObject{
+        {QStringLiteral("command"), QStringLiteral("get_orders_for_restaurant")}});
 }
 
 void RestaurantWindow::onServerJsonReceived(const QJsonObject &response)
@@ -391,7 +392,9 @@ void RestaurantWindow::updateOrdersView()
             m_ordersTable->insertRow(row);
             m_ordersTable->setItem(row, 0, new QTableWidgetItem(QString::number(orderId)));
             m_ordersTable->setItem(
-                row, 1, new QTableWidgetItem(order.value(QLatin1String("customer_username")).toString()));
+                row, 1,
+                new QTableWidgetItem(
+                    order.value(QLatin1String("customer_username")).toString()));
             auto *statusItem = new QTableWidgetItem(OrderStatus::toPersian(status));
             statusItem->setData(Qt::UserRole, status);
             m_ordersTable->setItem(row, 2, statusItem);
@@ -431,7 +434,9 @@ void RestaurantWindow::updateOrdersView()
         m_ordersTable->setItem(row, 2, statusItem);
         m_ordersTable->setItem(row, 3, new QTableWidgetItem(QString::number(order.totalPrice)));
         m_ordersTable->setItem(
-            row, 4, new QTableWidgetItem(order.createdAt.toString(QStringLiteral("yyyy-MM-dd hh:mm"))));
+            row, 4,
+            new QTableWidgetItem(
+                order.createdAt.toString(QStringLiteral("yyyy-MM-dd hh:mm"))));
         const QString pickup = order.scheduledFor.isEmpty()
                                    ? QStringLiteral("—")
                                    : QDateTime::fromString(order.scheduledFor, Qt::ISODate)
