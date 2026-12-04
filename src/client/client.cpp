@@ -236,7 +236,7 @@ void Client::onShowCheckoutDialog()
     if (m_checkoutPending) {
         QMessageBox::information(
             this, QStringLiteral("ثبت سفارش"),
-            QStringLiteral("درخواست قبلی هنوز تعیین تکلیف نشده است؛ لطفاً تا دریافت پاسخ صبر کنید."));
+            QStringLiteral("درخواست قبلی هنوز تعیین تکلیف نشده است؛ ""تا دریافت پاسخ صبر کنید."));
         return;
     }
 
@@ -244,7 +244,7 @@ void Client::onShowCheckoutDialog()
     if (!net.isConnected() || !net.hasSession()) {
         QMessageBox::warning(
             this, QStringLiteral("عدم اتصال به سرور"),
-            QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید و نشست کاربری معتبر داشته باشید."));
+            QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید ""و نشست کاربری معتبر داشته باشید."));
         return;
     }
 
@@ -330,7 +330,7 @@ void Client::onServerJsonReceived(const QJsonObject &response)
     if (orderId <= 0 || !(finalTotal > 0.0)) {
         QMessageBox::critical(
             this, QStringLiteral("پاسخ نامعتبر سرور"),
-            QStringLiteral("پاسخ سرور ناقص است؛ درخواست با همان شناسه نگه داشته شد تا پس از اتصال دوباره پیگیری شود."));
+            QStringLiteral("پاسخ سرور ناقص است؛ درخواست با همان شناسه نگه داشته شد ""تا پس از اتصال دوباره پیگیری شود."));
         return;
     }
     m_checkoutPending = false;
