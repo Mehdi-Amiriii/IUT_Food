@@ -592,6 +592,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
 
     // ------------------------- customer commands ------------------------
     else if (command == QLatin1String("get_wallet_balance") ||
+             command == QLatin1String("get_wallet_transactions") ||
              command == QLatin1String("charge_wallet") ||
              command == QLatin1String("pay_from_wallet")) {
         // Derive the wallet owner exclusively from the authenticated session.
