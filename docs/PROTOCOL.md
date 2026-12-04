@@ -97,7 +97,7 @@ session; ownership checks read the database.
 | any session (self) | `get_wallet_balance`, `get_wallet_transactions` | wallet identity is derived from the authenticated session; client-supplied `user_id` is ignored |
 | customer (self) | `get_my_orders`, `place_order`, `submit_review`, `update_profile` | order ownership is derived from the authenticated session; client-supplied customer IDs are not authoritative |
 | chat room / order party | `send_chat_message`, `notify_order_placed` | caller must be the order's customer or its restaurant; pushes travel only between those parties |
-| restaurant (own) | `add_menu_item`, `update_menu_item`, `delete_menu_item`, `get_orders_for_restaurant`, `set_meal_plan` | `restaurant_id` must equal the session's `user_id`; menu edits verify the item belongs to the caller |
+| restaurant (own) | `add_menu_item`, `update_menu_item`, `delete_menu_item`, `get_orders_for_restaurant`, `set_meal_plan` | order-list scope is derived from the session; menu and meal-plan mutations verify restaurant ownership |
 | restaurant + customer | `update_order_status` | restaurants: pending→confirmed/cancelled, confirmed→shipped; customers: pending→cancelled or shipped→delivered; admins may set any valid state |
 | payment provider only | wallet credit | top-ups require a verified payment-provider callback; the public `charge_wallet` command is rejected |
 | admin only | `get_users`, `block_user`, `unblock_user`, `delete_user`, `approve_restaurant`, `disapprove_restaurant`, `get_orders`, `get_reviews`, `get_coupons`, `create_coupon`, `toggle_coupon`, `get_server_stats`, `get_audit_log` | session role must be `admin` |
@@ -237,6 +237,10 @@ price. `"published": false` marks a restaurant that never set one.
 Order states move through the canonical machine
 `pending → confirmed → shipped → delivered` (`cancelled` is reserved).
 The UI translates them to Persian via `orderstatus.h`.
+
+### `get_my_orders`
+Returns the authenticated customer's order history, including each order's
+canonical item snapshots. The server does not accept a customer ID filter.
 
 ### `place_order`
 Checkout is server-authoritative. The client sends only food IDs and
