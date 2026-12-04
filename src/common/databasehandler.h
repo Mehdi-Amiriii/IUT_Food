@@ -111,7 +111,8 @@ public:
     QSqlQuery getOrdersForCustomer(int customerId);
     QSqlQuery getOrderDetails(int orderId);
     QSqlQuery getOrderItems(int orderId);
-    int createNewOrder(const QJsonObject &orderData); //!< legacy/local helper; returns the new row id
+    //! Legacy/local helper; returns the new row id.
+    int createNewOrder(const QJsonObject &orderData);
     bool addOrderItems(int orderId, const QMap<int, CartItem> &items);
     //! Server-side checkout: validates menu/coupon/wallet and commits order,
     //! items, coupon use and wallet debit as one SQLite transaction.
