@@ -143,22 +143,13 @@ void CheckoutDialog::refreshTotals()
     ui->finalPriceLabel->setText(
         QStringLiteral("مبلغ قابل پرداخت: %1 تومان").arg(QString::number(finalTotal(), 'f', 0)));
 
-    // Block the purchase when the wallet cannot cover the total.
-    const bool walletShort = wallet && (balance < finalTotal());
+    // This balance is only a local display/cache. The server checks the
+    // authoritative balance during the atomic checkout transaction.
+    ui->walletBalanceLabel->setStyleSheet(
+        QStringLiteral("color: %1; font-size: 12px;")
+            .arg(wallet ? QStringLiteral("#1e9e5b") : QStringLiteral("#888888")));
     if (auto *okButton = ui->buttonBox->button(QDialogButtonBox::Ok)) {
-        okButton->setEnabled(!walletShort);
-        okButton->setToolTip(
-            walletShort ? QStringLiteral("موجودی کیف پول کافی نیست — ابتدا کیف پول را شارژ کنید.")
-                        : QString());
-    }
-    if (walletShort) {
-        ui->walletBalanceLabel->setStyleSheet(
-            QStringLiteral("color: #d93025; font-size: 12px; font-weight: bold;"));
-        ui->walletBalanceLabel->setText(
-            QStringLiteral("هشدار: موجودی کافی نیست — لطفاً از پروفایل، کیف پول را شارژ کنید."));
-    } else {
-        ui->walletBalanceLabel->setStyleSheet(
-            QStringLiteral("color: %1; font-size: 12px;")
-                .arg(wallet ? QStringLiteral("#1e9e5b") : QStringLiteral("#888888")));
+        okButton->setEnabled(true);
+        okButton->setToolTip(QStringLiteral("موجودی نهایی هنگام ثبت سفارش در سرور بررسی می‌شود."));
     }
 }
