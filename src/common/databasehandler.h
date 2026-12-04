@@ -113,6 +113,7 @@ public:
     QSqlQuery getOrderItems(int orderId);
     int createNewOrder(const QJsonObject &orderData); //!< returns the new row id
     bool addOrderItems(int orderId, const QMap<int, CartItem> &items);
+    bool deleteOrder(int orderId);
     bool updateOrderStatus(int orderId, const QString &newStatus);
 
     // ----- wallet -------------------------------------------------------
