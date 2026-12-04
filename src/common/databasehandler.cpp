@@ -851,6 +851,180 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
     return m_db.commit();
 }
 
+bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
+                                           const QMap<int, CartItem> &items, int customerId,
+                                           int *orderId, double *finalTotal,
+                                           QString *errorMessage)
+{
+    if (orderId)
+        *orderId = -1;
+    if (finalTotal)
+        *finalTotal = 0.0;
+    auto fail = [this, errorMessage](const QString &message) {
+        m_db.rollback();
+        if (errorMessage)
+            *errorMessage = message;
+        return false;
+    };
+
+    const int restaurantId = orderData.value(QLatin1String("restaurant_id")).toInt();
+    const QString paymentMethod =
+        orderData.value(QLatin1String("payment_method")).toString().trimmed();
+    const QString couponCode =
+        orderData.value(QLatin1String("coupon_code")).toString().trimmed();
+    if (customerId <= 0 || restaurantId <= 0 || items.isEmpty() || items.size() > 50 ||
+        (paymentMethod != QLatin1String("cash") && paymentMethod != QLatin1String("wallet"))) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("اطلاعات سفارش معتبر نیست.");
+        return false;
+    }
+    if (!m_db.transaction()) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("شروع تراکنش سفارش ناموفق بود.");
+        return false;
+    }
+
+    QSqlQuery customer(m_db);
+    customer.prepare(QStringLiteral(
+        "SELECT 1 FROM users WHERE id = :id AND role = 'customer' AND is_active = 1"));
+    customer.bindValue(QStringLiteral(":id"), customerId);
+    if (!customer.exec() || !customer.next())
+        return fail(QStringLiteral("حساب مشتری معتبر یا فعال نیست."));
+
+    QSqlQuery restaurant(m_db);
+    restaurant.prepare(QStringLiteral(
+        "SELECT 1 FROM users WHERE id = :id AND role = 'restaurant' "
+        "AND is_active = 1 AND is_approved = 1"));
+    restaurant.bindValue(QStringLiteral(":id"), restaurantId);
+    if (!restaurant.exec() || !restaurant.next())
+        return fail(QStringLiteral("رستوران معتبر یا فعال نیست."));
+
+    QSqlQuery menu(m_db);
+    menu.prepare(QStringLiteral(
+        "SELECT name, price FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
+    QSqlQuery insertItem(m_db);
+    insertItem.prepare(QStringLiteral(
+        "INSERT INTO order_items (order_id, food_id, food_name, quantity, price_per_item) "
+        "VALUES (:order_id, :food_id, :name, :quantity, :price)"));
+
+    double subtotal = 0.0;
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+        const int foodId = it.key();
+        const int quantity = it.value().quantity;
+        if (foodId <= 0 || quantity < 1 || quantity > 99)
+            return fail(QStringLiteral("تعداد یا شناسه یکی از غذاها معتبر نیست."));
+
+        menu.bindValue(QStringLiteral(":food"), foodId);
+        menu.bindValue(QStringLiteral(":restaurant"), restaurantId);
+        if (!menu.exec() || !menu.next())
+            return fail(QStringLiteral("یکی از غذاها متعلق به این رستوران نیست یا حذف شده است."));
+
+        const QString name = menu.value(QStringLiteral("name")).toString();
+        const double price = menu.value(QStringLiteral("price")).toDouble();
+        if (name.trimmed().isEmpty() || !(price > 0.0) || price > 1.0e12)
+            return fail(QStringLiteral("قیمت یا نام یکی از غذاها معتبر نیست."));
+
+        subtotal += price * quantity;
+        if (!(subtotal > 0.0) || subtotal > 1.0e14)
+            return fail(QStringLiteral("مبلغ سفارش خارج از محدوده مجاز است."));
+    }
+
+    double discount = 0.0;
+    int couponId = -1;
+    if (!couponCode.isEmpty()) {
+        const CouponResult coupon = validateCoupon(couponCode, subtotal);
+        if (!coupon.ok)
+            return fail(coupon.message);
+        discount = coupon.discount;
+        couponId = coupon.couponId;
+    }
+    const double total = subtotal - discount;
+    if (!(total > 0.0) || total > 1.0e14)
+        return fail(QStringLiteral("مبلغ نهایی سفارش معتبر نیست."));
+
+    QSqlQuery insertOrder(m_db);
+    insertOrder.prepare(QStringLiteral(
+        "INSERT INTO orders (restaurant_id, customer_id, total_price, status, created_at, "
+        "discount, coupon_code, payment_method, scheduled_for) "
+        "VALUES (:restaurant, :customer, :total, 'pending', datetime('now','localtime'), "
+        ":discount, :coupon, :payment, :scheduled)"));
+    insertOrder.bindValue(QStringLiteral(":restaurant"), restaurantId);
+    insertOrder.bindValue(QStringLiteral(":customer"), customerId);
+    insertOrder.bindValue(QStringLiteral(":total"), total);
+    insertOrder.bindValue(QStringLiteral(":discount"), discount);
+    insertOrder.bindValue(QStringLiteral(":coupon"), couponCode.toUpper());
+    insertOrder.bindValue(QStringLiteral(":payment"), paymentMethod);
+    insertOrder.bindValue(QStringLiteral(":scheduled"),
+                          orderData.value(QLatin1String("scheduled_for")).toString());
+    if (!insertOrder.exec())
+        return fail(QStringLiteral("ثبت اطلاعات سفارش در پایگاه داده ناموفق بود."));
+    const int newOrderId = insertOrder.lastInsertId().toInt();
+    if (newOrderId <= 0)
+        return fail(QStringLiteral("شناسه سفارش ایجاد نشد."));
+
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+        menu.bindValue(QStringLiteral(":food"), it.key());
+        menu.bindValue(QStringLiteral(":restaurant"), restaurantId);
+        if (!menu.exec() || !menu.next())
+            return fail(QStringLiteral("منوی رستوران هنگام ثبت سفارش تغییر کرده است."));
+        insertItem.bindValue(QStringLiteral(":order_id"), newOrderId);
+        insertItem.bindValue(QStringLiteral(":food_id"), it.key());
+        insertItem.bindValue(QStringLiteral(":name"), menu.value(0).toString());
+        insertItem.bindValue(QStringLiteral(":quantity"), it.value().quantity);
+        insertItem.bindValue(QStringLiteral(":price"), menu.value(1).toDouble());
+        if (!insertItem.exec())
+            return fail(QStringLiteral("ذخیره اقلام سفارش ناموفق بود."));
+    }
+
+    if (paymentMethod == QLatin1String("wallet")) {
+        QSqlQuery debit(m_db);
+        debit.prepare(QStringLiteral(
+            "UPDATE users SET balance = balance - :amount "
+            "WHERE id = :customer AND role = 'customer' AND balance >= :minimum"));
+        debit.bindValue(QStringLiteral(":amount"), total);
+        debit.bindValue(QStringLiteral(":minimum"), total);
+        debit.bindValue(QStringLiteral(":customer"), customerId);
+        if (!debit.exec() || debit.numRowsAffected() != 1)
+            return fail(QStringLiteral("موجودی کیف پول برای مبلغ نهایی سفارش کافی نیست."));
+
+        QSqlQuery walletTx(m_db);
+        walletTx.prepare(QStringLiteral(
+            "INSERT INTO wallet_transactions (user_id, amount, kind, order_id, created_at) "
+            "VALUES (:user, :amount, 'payment', :order, datetime('now','localtime'))"));
+        walletTx.bindValue(QStringLiteral(":user"), customerId);
+        walletTx.bindValue(QStringLiteral(":amount"), total);
+        walletTx.bindValue(QStringLiteral(":order"), newOrderId);
+        if (!walletTx.exec())
+            return fail(QStringLiteral("ثبت تراکنش کیف پول ناموفق بود."));
+    }
+
+    if (couponId > 0) {
+        QSqlQuery consume(m_db);
+        consume.prepare(QStringLiteral(
+            "UPDATE coupons SET used_count = used_count + 1 "
+            "WHERE id = :id AND is_active = 1 "
+            "AND (max_uses = 0 OR used_count < max_uses) "
+            "AND (expires_at IS NULL OR expires_at = '' "
+            "OR expires_at >= datetime('now','localtime'))"));
+        consume.bindValue(QStringLiteral(":id"), couponId);
+        if (!consume.exec() || consume.numRowsAffected() != 1)
+            return fail(QStringLiteral("ظرفیت یا اعتبار کد تخفیف در همین لحظه تغییر کرده است."));
+    }
+
+    if (!m_db.commit()) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("ثبت نهایی سفارش ناموفق بود.");
+        return false;
+    }
+    if (orderId)
+        *orderId = newOrderId;
+    if (finalTotal)
+        *finalTotal = total;
+    if (errorMessage)
+        errorMessage->clear();
+    return true;
+}
+
 bool DataBaseHandler::deleteOrder(int orderId)
 {
     if (orderId <= 0)
