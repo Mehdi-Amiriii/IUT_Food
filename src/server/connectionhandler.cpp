@@ -574,6 +574,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         }
 
         const QString currentStatus = details.value(QStringLiteral("status")).toString();
+        details.finish();
         if (!OrderStatus::isAllowedTransition(session.role, currentStatus, newStatus)) {
             response[QLatin1String("success")] = false;
             response[QLatin1String("error")] = QLatin1String("invalid_status_transition");
@@ -868,6 +869,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         }
 
         int restaurantId = details.value(QStringLiteral("restaurant_id")).toInt();
+        details.finish();
         const int customerId = session.userId;
 
         const bool ok =
