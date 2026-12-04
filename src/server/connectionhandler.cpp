@@ -601,6 +601,18 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         }
         if (command == QLatin1String("get_wallet_balance")) {
             response[QLatin1String("balance")] = m_dbHandler->getWalletBalance(userId);
+        } else if (command == QLatin1String("get_wallet_transactions")) {
+            QJsonArray transactions;
+            QSqlQuery query = m_dbHandler->getWalletTransactions(userId);
+            while (query.next()) {
+                transactions.append(QJsonObject{
+                    {QStringLiteral("amount"), query.value(QStringLiteral("amount")).toDouble()},
+                    {QStringLiteral("kind"), query.value(QStringLiteral("kind")).toString()},
+                    {QStringLiteral("order_id"), query.value(QStringLiteral("order_id")).toInt()},
+                    {QStringLiteral("created_at"), query.value(QStringLiteral("created_at")).toString()}});
+            }
+            response[QLatin1String("success")] = true;
+            response[QLatin1String("data")] = transactions;
         } else if (command == QLatin1String("charge_wallet")) {
             // A client cannot mint wallet credit. Top-ups need a verified
             // payment-provider callback; the old command accepted any amount.
