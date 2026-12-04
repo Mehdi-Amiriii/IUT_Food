@@ -239,7 +239,7 @@ def main():
     items = [{"id": 5, "name": "پیتزا پپرونی", "price": 1, "quantity": 1},
              {"id": 7, "name": "سیب‌زمینی سرخ‌کرده", "price": 1, "quantity": 2}]
     r = customer.request({"command": "place_order",
-                          "customer_id": customer_id,
+                          "customer_id": 999999,  # forged; server must use the authenticated session
                           "restaurant_id": pizza["id"],
                           "total_price": 1,
                           "items": items})
