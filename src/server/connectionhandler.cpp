@@ -844,6 +844,11 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
         response[QLatin1String("order_id")] = committed ? orderId : -1;
         if (committed) {
             response[QLatin1String("total_price")] = finalTotal;
+            QSqlQuery savedOrder = m_dbHandler->getOrderDetails(orderId);
+            if (savedOrder.next())
+                response[QLatin1String("status")] =
+                    savedOrder.value(QStringLiteral("status")).toString();
+            savedOrder.finish();
             if (!scheduledFor.isEmpty())
                 response[QLatin1String("scheduled_for")] = scheduledFor;
 
