@@ -331,7 +331,8 @@ void Client::onServerJsonReceived(const QJsonObject &response)
     if (orderId <= 0 || !(finalTotal > 0.0)) {
         QMessageBox::critical(
             this, QStringLiteral("پاسخ نامعتبر سرور"),
-            QStringLiteral("پاسخ سرور ناقص است؛ درخواست با همان شناسه نگه داشته شد ""تا پس از اتصال دوباره پیگیری شود."));
+            QStringLiteral("پاسخ سرور ناقص است؛ درخواست با همان شناسه نگه داشته شد "
+                         "تا پس از اتصال دوباره پیگیری شود."));
         return;
     }
     m_checkoutPending = false;
