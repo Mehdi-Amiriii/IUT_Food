@@ -244,7 +244,8 @@ void Client::onShowCheckoutDialog()
     if (!net.isConnected() || !net.hasSession()) {
         QMessageBox::warning(
             this, QStringLiteral("عدم اتصال به سرور"),
-            QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید ""و نشست کاربری معتبر داشته باشید."));
+            QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید "
+                         "و نشست کاربری معتبر داشته باشید."));
         return;
     }
 
