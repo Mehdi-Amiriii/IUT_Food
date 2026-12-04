@@ -529,11 +529,11 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             response[QLatin1String("success")] = m_dbHandler->deleteFoodItem(foodId);
         sendJson(response);
     } else if (command == QLatin1String("get_orders_for_restaurant")) {
-        const int restaurantId = request.value(QLatin1String("restaurant_id")).toInt();
-        if (session.role != QLatin1String("restaurant") || restaurantId != session.userId) {
-            forbid(response, "You can only read your own restaurant's orders.");
+        if (session.role != QLatin1String("restaurant")) {
+            forbid(response, "Restaurant role required.");
             return;
         }
+        const int restaurantId = session.userId;
         QJsonArray data;
         QSqlQuery query = m_dbHandler->getOrdersForRestaurant(restaurantId);
         while (query.next()) {
