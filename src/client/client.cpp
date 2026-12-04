@@ -243,7 +243,7 @@ void Client::onShowCheckoutDialog()
     if (checkoutDialog.exec() != QDialog::Accepted)
         return;
 
-    const double finalTotal = cart->getTotalPrice() - checkoutDialog.discount();
+    double finalTotal = cart->getTotalPrice() - checkoutDialog.discount();
     const QString paymentMethod = checkoutDialog.paymentMethod();
 
     // Wallet payment: verify the balance BEFORE creating the order so a
@@ -318,18 +318,31 @@ void Client::onShowCheckoutDialog()
     }
 
     if (!m_dbHandler->addOrderItems(newOrderId, cart->getItems())) {
+        m_dbHandler->deleteOrder(newOrderId);
         QMessageBox::critical(this, QStringLiteral("خطا"),
                               QStringLiteral("ذخیره اقلام سفارش ناموفق بود."));
         return;
     }
 
+    // The data layer recalculates item prices and discounts from the menu
+    // and coupon tables. Use that canonical total for payment, not the UI.
+    QSqlQuery canonicalOrder = m_dbHandler->getOrderDetails(newOrderId);
+    if (!canonicalOrder.next()) {
+        m_dbHandler->deleteOrder(newOrderId);
+        QMessageBox::critical(this, QStringLiteral("خطا"),
+                              QStringLiteral("بازیابی مبلغ نهایی سفارش ناموفق بود."));
+        return;
+    }
+    finalTotal = canonicalOrder.value(QStringLiteral("total_price")).toDouble();
+
     // Wallet charge + coupon consumption happen only after the order and
     // its items are safely on disk.
     if (paymentMethod == QLatin1String("wallet")) {
-        if (!m_dbHandler->payFromWallet(m_userId, finalTotal, newOrderId)) {
-            m_dbHandler->updateOrderStatus(newOrderId, QString(OrderStatus::Cancelled));
+        if (m_dbHandler->getWalletBalance(m_userId) < finalTotal ||
+            !m_dbHandler->payFromWallet(m_userId, finalTotal, newOrderId)) {
+            m_dbHandler->deleteOrder(newOrderId);
             QMessageBox::warning(this, QStringLiteral("پرداخت ناموفق"),
-                                 QStringLiteral("پرداخت از کیف پول انجام نشد؛ سفارش لغو شد."));
+                                 QStringLiteral("موجودی کیف پول برای مبلغ نهایی سفارش کافی نیست."));
             return;
         }
     }
