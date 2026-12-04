@@ -47,8 +47,7 @@ inline bool isValid(const QString &canonical)
 
 //! Enforce the order lifecycle at the server boundary. Repeated delivery of
 //! the already-applied status is idempotent for local-first clients.
-inline bool isAllowedTransition(const QString &role, const QString &current,
-                                const QString &next)
+inline bool isAllowedTransition(const QString &role, const QString &current, const QString &next)
 {
     if (!isValid(next))
         return false;

@@ -70,21 +70,16 @@ private slots:
         QVERIFY(!OrderStatus::isValid(QStringLiteral("Unknown")));
         QCOMPARE(OrderStatus::toPersian(QStringLiteral("mystery")), QStringLiteral("mystery"));
 
-        QVERIFY(OrderStatus::isAllowedTransition(QStringLiteral("restaurant"),
-                                                 QStringLiteral("pending"),
-                                                 QStringLiteral("confirmed")));
-        QVERIFY(OrderStatus::isAllowedTransition(QStringLiteral("restaurant"),
-                                                 QStringLiteral("confirmed"),
-                                                 QStringLiteral("shipped")));
-        QVERIFY(!OrderStatus::isAllowedTransition(QStringLiteral("customer"),
-                                                  QStringLiteral("pending"),
-                                                  QStringLiteral("delivered")));
-        QVERIFY(OrderStatus::isAllowedTransition(QStringLiteral("customer"),
-                                                 QStringLiteral("shipped"),
-                                                 QStringLiteral("delivered")));
-        QVERIFY(!OrderStatus::isAllowedTransition(QStringLiteral("restaurant"),
-                                                  QStringLiteral("shipped"),
-                                                  QStringLiteral("delivered")));
+        QVERIFY(OrderStatus::isAllowedTransition(
+            QStringLiteral("restaurant"), QStringLiteral("pending"), QStringLiteral("confirmed")));
+        QVERIFY(OrderStatus::isAllowedTransition(
+            QStringLiteral("restaurant"), QStringLiteral("confirmed"), QStringLiteral("shipped")));
+        QVERIFY(!OrderStatus::isAllowedTransition(
+            QStringLiteral("customer"), QStringLiteral("pending"), QStringLiteral("delivered")));
+        QVERIFY(OrderStatus::isAllowedTransition(
+            QStringLiteral("customer"), QStringLiteral("shipped"), QStringLiteral("delivered")));
+        QVERIFY(!OrderStatus::isAllowedTransition(
+            QStringLiteral("restaurant"), QStringLiteral("shipped"), QStringLiteral("delivered")));
     }
 
     //! The happy path: order + items are stored, names are snapshotted
@@ -149,9 +144,8 @@ private slots:
         QVERIFY(orderId > 0);
 
         CartItem forged;
-        forged.foodData = QJsonObject{{"id", menu.first().id},
-                                      {"name", QStringLiteral("Free food")},
-                                      {"price", 0.01}};
+        forged.foodData = QJsonObject{
+            {"id", menu.first().id}, {"name", QStringLiteral("Free food")}, {"price", 0.01}};
         forged.quantity = 2;
         QMap<int, CartItem> items;
         items.insert(menu.first().id, forged);
@@ -176,9 +170,8 @@ private slots:
         QVERIFY(!menu.isEmpty());
 
         CartItem forged;
-        forged.foodData = QJsonObject{{"id", menu.first().id},
-                                      {"name", QStringLiteral("forged free dish")},
-                                      {"price", 0.01}};
+        forged.foodData = QJsonObject{
+            {"id", menu.first().id}, {"name", QStringLiteral("forged free dish")}, {"price", 0.01}};
         forged.quantity = 2;
         QMap<int, CartItem> items;
         items.insert(menu.first().id, forged);
@@ -191,8 +184,8 @@ private slots:
         double firstTotal = 0.0;
         QString error;
         QVERIFY2(db.placeOrderAtomically(orderData, items, customerId(),
-                                         QStringLiteral("test-request-atomic-1"),
-                                         &firstId, &firstTotal, &error),
+                                         QStringLiteral("test-request-atomic-1"), &firstId,
+                                         &firstTotal, &error),
                  qPrintable(error));
         QVERIFY(firstId > 0);
         QCOMPARE(firstTotal, menu.first().price * 2);
@@ -206,8 +199,8 @@ private slots:
         int retryId = -1;
         double retryTotal = 0.0;
         QVERIFY2(db.placeOrderAtomically(orderData, items, customerId(),
-                                         QStringLiteral("test-request-atomic-1"),
-                                         &retryId, &retryTotal, &error),
+                                         QStringLiteral("test-request-atomic-1"), &retryId,
+                                         &retryTotal, &error),
                  qPrintable(error));
         QCOMPARE(retryId, firstId);
         QCOMPARE(retryTotal, firstTotal);
@@ -224,8 +217,8 @@ private slots:
         int failedId = -1;
         double failedTotal = 0.0;
         QVERIFY(!db.placeOrderAtomically(walletOrder, items, customerId(),
-                                         QStringLiteral("test-request-wallet-fail"),
-                                         &failedId, &failedTotal, &error));
+                                         QStringLiteral("test-request-wallet-fail"), &failedId,
+                                         &failedTotal, &error));
         QCOMPARE(db.getWalletBalance(customerId()), 0.0);
         QSqlQuery after = db.getOrdersForCustomer(customerId());
         int afterCount = 0;

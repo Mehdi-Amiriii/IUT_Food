@@ -737,9 +737,8 @@ QSqlQuery DataBaseHandler::getOrderDetails(int orderId)
 QSqlQuery DataBaseHandler::getOrderByRequestId(int customerId, const QString &requestId)
 {
     QSqlQuery q(m_db);
-    q.prepare(QStringLiteral(
-        "SELECT id, total_price, status, scheduled_for FROM orders "
-        "WHERE customer_id = :customer AND client_request_id = :request_id"));
+    q.prepare(QStringLiteral("SELECT id, total_price, status, scheduled_for FROM orders "
+                             "WHERE customer_id = :customer AND client_request_id = :request_id"));
     q.bindValue(QStringLiteral(":customer"), customerId);
     q.bindValue(QStringLiteral(":request_id"), requestId);
     q.exec();
@@ -786,8 +785,7 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
         return false;
 
     QSqlQuery order(m_db);
-    order.prepare(QStringLiteral(
-        "SELECT restaurant_id, coupon_code FROM orders WHERE id = :id"));
+    order.prepare(QStringLiteral("SELECT restaurant_id, coupon_code FROM orders WHERE id = :id"));
     order.bindValue(QStringLiteral(":id"), orderId);
     if (!order.exec() || !order.next()) {
         m_db.rollback();
@@ -896,8 +894,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     const int restaurantId = orderData.value(QLatin1String("restaurant_id")).toInt();
     const QString paymentMethod =
         orderData.value(QLatin1String("payment_method")).toString().trimmed();
-    const QString couponCode =
-        orderData.value(QLatin1String("coupon_code")).toString().trimmed();
+    const QString couponCode = orderData.value(QLatin1String("coupon_code")).toString().trimmed();
     if (requestId.size() > 64 || customerId <= 0 || restaurantId <= 0 || items.isEmpty() ||
         items.size() > 50 ||
         (paymentMethod != QLatin1String("cash") && paymentMethod != QLatin1String("wallet"))) {
@@ -920,9 +917,8 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     customer.finish();
 
     QSqlQuery restaurant(m_db);
-    restaurant.prepare(QStringLiteral(
-        "SELECT 1 FROM users WHERE id = :id AND role = 'restaurant' "
-        "AND is_active = 1 AND is_approved = 1"));
+    restaurant.prepare(QStringLiteral("SELECT 1 FROM users WHERE id = :id AND role = 'restaurant' "
+                                      "AND is_active = 1 AND is_approved = 1"));
     restaurant.bindValue(QStringLiteral(":id"), restaurantId);
     if (!restaurant.exec() || !restaurant.next())
         return fail(QStringLiteral("رستوران معتبر یا فعال نیست."));
@@ -930,9 +926,9 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
 
     if (!requestId.isEmpty()) {
         QSqlQuery previous(m_db);
-        previous.prepare(QStringLiteral(
-            "SELECT id, total_price FROM orders WHERE customer_id = :customer "
-            "AND client_request_id = :request_id"));
+        previous.prepare(
+            QStringLiteral("SELECT id, total_price FROM orders WHERE customer_id = :customer "
+                           "AND client_request_id = :request_id"));
         previous.bindValue(QStringLiteral(":customer"), customerId);
         previous.bindValue(QStringLiteral(":request_id"), requestId);
         if (!previous.exec())
@@ -1041,9 +1037,9 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
 
     if (paymentMethod == QLatin1String("wallet")) {
         QSqlQuery debit(m_db);
-        debit.prepare(QStringLiteral(
-            "UPDATE users SET balance = balance - :amount "
-            "WHERE id = :customer AND role = 'customer' AND balance >= :minimum"));
+        debit.prepare(
+            QStringLiteral("UPDATE users SET balance = balance - :amount "
+                           "WHERE id = :customer AND role = 'customer' AND balance >= :minimum"));
         debit.bindValue(QStringLiteral(":amount"), total);
         debit.bindValue(QStringLiteral(":minimum"), total);
         debit.bindValue(QStringLiteral(":customer"), customerId);
@@ -1065,12 +1061,11 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
 
     if (couponId > 0) {
         QSqlQuery consume(m_db);
-        consume.prepare(QStringLiteral(
-            "UPDATE coupons SET used_count = used_count + 1 "
-            "WHERE id = :id AND is_active = 1 "
-            "AND (max_uses = 0 OR used_count < max_uses) "
-            "AND (expires_at IS NULL OR expires_at = '' "
-            "OR expires_at >= datetime('now','localtime'))"));
+        consume.prepare(QStringLiteral("UPDATE coupons SET used_count = used_count + 1 "
+                                       "WHERE id = :id AND is_active = 1 "
+                                       "AND (max_uses = 0 OR used_count < max_uses) "
+                                       "AND (expires_at IS NULL OR expires_at = '' "
+                                       "OR expires_at >= datetime('now','localtime'))"));
         consume.bindValue(QStringLiteral(":id"), couponId);
         if (!consume.exec() || consume.numRowsAffected() != 1)
             return fail(QStringLiteral("ظرفیت یا اعتبار کد تخفیف در همین لحظه تغییر کرده است."));
@@ -1319,12 +1314,11 @@ bool DataBaseHandler::consumeCoupon(int couponId)
     if (couponId <= 0)
         return false;
     QSqlQuery q(m_db);
-    q.prepare(QStringLiteral(
-        "UPDATE coupons SET used_count = used_count + 1 "
-        "WHERE id = :id AND is_active = 1 "
-        "AND (max_uses = 0 OR used_count < max_uses) "
-        "AND (expires_at IS NULL OR expires_at = '' "
-        "OR expires_at >= datetime('now','localtime'))"));
+    q.prepare(QStringLiteral("UPDATE coupons SET used_count = used_count + 1 "
+                             "WHERE id = :id AND is_active = 1 "
+                             "AND (max_uses = 0 OR used_count < max_uses) "
+                             "AND (expires_at IS NULL OR expires_at = '' "
+                             "OR expires_at >= datetime('now','localtime'))"));
     q.bindValue(QStringLiteral(":id"), couponId);
     return q.exec() && q.numRowsAffected() > 0;
 }
@@ -1420,8 +1414,8 @@ bool DataBaseHandler::replaceMealPlan(int restaurantId, const QHash<int, QList<i
     // A meal plan may only reference dishes belonging to this restaurant.
     // Validate before deleting the currently published plan.
     QSqlQuery belongsToRestaurant(m_db);
-    belongsToRestaurant.prepare(QStringLiteral(
-        "SELECT 1 FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
+    belongsToRestaurant.prepare(
+        QStringLiteral("SELECT 1 FROM foods WHERE id = :food AND restaurant_id = :restaurant"));
     for (auto it = plan.constBegin(); it != plan.constEnd(); ++it) {
         for (const int foodId : it.value()) {
             if (foodId <= 0) {

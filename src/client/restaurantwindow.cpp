@@ -35,8 +35,7 @@ RestaurantWindow::RestaurantWindow(Restaurant *restaurant, QWidget *parent)
     // Live chat + push notifications use the authenticated connection
     // established by LoginDialog; do not reset its host/TLS settings here.
     NetworkManager &net = NetworkManager::instance();
-    connect(&net, &NetworkManager::jsonReceived,
-            this, &RestaurantWindow::onServerJsonReceived);
+    connect(&net, &NetworkManager::jsonReceived, this, &RestaurantWindow::onServerJsonReceived);
     connect(&net, &NetworkManager::sessionEstablished, this,
             [this](bool success, const QString &role, int) {
                 if (success && role == QLatin1String("restaurant"))
@@ -335,8 +334,8 @@ void RestaurantWindow::refreshOrdersFromServer()
     NetworkManager &net = NetworkManager::instance();
     if (!net.isConnected() || !net.hasSession())
         return;
-    net.sendJson(QJsonObject{
-        {QStringLiteral("command"), QStringLiteral("get_orders_for_restaurant")}});
+    net.sendJson(
+        QJsonObject{{QStringLiteral("command"), QStringLiteral("get_orders_for_restaurant")}});
 }
 
 void RestaurantWindow::onServerJsonReceived(const QJsonObject &response)
@@ -359,11 +358,10 @@ void RestaurantWindow::onServerJsonReceived(const QJsonObject &response)
         m_pendingStatusOrderId = -1;
         m_pendingStatusValue.clear();
         if (!response.value(QLatin1String("success")).toBool()) {
-            QMessageBox::warning(
-                this, QStringLiteral("تغییر وضعیت ناموفق بود"),
-                response.value(QLatin1String("message")).toString().isEmpty()
-                    ? QStringLiteral("سرور تغییر وضعیت سفارش را نپذیرفت.")
-                    : response.value(QLatin1String("message")).toString());
+            QMessageBox::warning(this, QStringLiteral("تغییر وضعیت ناموفق بود"),
+                                 response.value(QLatin1String("message")).toString().isEmpty()
+                                     ? QStringLiteral("سرور تغییر وضعیت سفارش را نپذیرفت.")
+                                     : response.value(QLatin1String("message")).toString());
             refreshOrdersFromServer();
             return;
         }
@@ -373,7 +371,8 @@ void RestaurantWindow::onServerJsonReceived(const QJsonObject &response)
         }
         updateOrdersView();
         refreshChatOrders();
-        statusBar()->showMessage(QStringLiteral("وضعیت سفارش به‌روزرسانی شد."), 4000);
+        statusBar()->showMessage(
+            QStringLiteral("وضعیت سفارش به‌روزرسانی شد."), 4000);
     }
 }
 
@@ -393,30 +392,31 @@ void RestaurantWindow::updateOrdersView()
             m_ordersTable->setItem(row, 0, new QTableWidgetItem(QString::number(orderId)));
             m_ordersTable->setItem(
                 row, 1,
-                new QTableWidgetItem(
-                    order.value(QLatin1String("customer_username")).toString()));
+                new QTableWidgetItem(order.value(QLatin1String("customer_username")).toString()));
             auto *statusItem = new QTableWidgetItem(OrderStatus::toPersian(status));
             statusItem->setData(Qt::UserRole, status);
             m_ordersTable->setItem(row, 2, statusItem);
             m_ordersTable->setItem(
-                row, 3, new QTableWidgetItem(QString::number(
-                            order.value(QLatin1String("total_price")).toDouble(), 'f', 0)));
+                row, 3,
+                new QTableWidgetItem(
+                    QString::number(order.value(QLatin1String("total_price")).toDouble(), 'f', 0)));
             const QString createdAt = order.value(QLatin1String("created_at")).toString();
-            const QDateTime created = QDateTime::fromString(
-                createdAt, QStringLiteral("yyyy-MM-dd hh:mm:ss"));
+            const QDateTime created =
+                QDateTime::fromString(createdAt, QStringLiteral("yyyy-MM-dd hh:mm:ss"));
             m_ordersTable->setItem(
-                row, 4, new QTableWidgetItem(
-                            created.isValid() ? created.toString(QStringLiteral("yyyy-MM-dd hh:mm"))
-                                              : createdAt));
+                row, 4,
+                new QTableWidgetItem(created.isValid()
+                                         ? created.toString(QStringLiteral("yyyy-MM-dd hh:mm"))
+                                         : createdAt));
             const QString scheduledFor = order.value(QLatin1String("scheduled_for")).toString();
             const QDateTime pickup = QDateTime::fromString(scheduledFor, Qt::ISODate);
             m_ordersTable->setItem(
-                row, 5, new QTableWidgetItem(
-                            scheduledFor.isEmpty()
-                                ? QStringLiteral("—")
-                                : (pickup.isValid()
-                                       ? pickup.toString(QStringLiteral("MM-dd hh:mm"))
-                                       : scheduledFor)));
+                row, 5,
+                new QTableWidgetItem(scheduledFor.isEmpty()
+                                         ? QStringLiteral("—")
+                                         : (pickup.isValid()
+                                                ? pickup.toString(QStringLiteral("MM-dd hh:mm"))
+                                                : scheduledFor)));
             if (orderId == selectedOrderId)
                 m_ordersTable->selectRow(row);
         }
@@ -435,8 +435,7 @@ void RestaurantWindow::updateOrdersView()
         m_ordersTable->setItem(row, 3, new QTableWidgetItem(QString::number(order.totalPrice)));
         m_ordersTable->setItem(
             row, 4,
-            new QTableWidgetItem(
-                order.createdAt.toString(QStringLiteral("yyyy-MM-dd hh:mm"))));
+            new QTableWidgetItem(order.createdAt.toString(QStringLiteral("yyyy-MM-dd hh:mm"))));
         const QString pickup = order.scheduledFor.isEmpty()
                                    ? QStringLiteral("—")
                                    : QDateTime::fromString(order.scheduledFor, Qt::ISODate)

@@ -651,8 +651,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
                 query.value(QStringLiteral("created_at")).toString();
             order[QLatin1String("review_submitted")] =
                 query.value(QStringLiteral("review_submitted")).toInt() == 1;
-            order[QLatin1String("discount")] =
-                query.value(QStringLiteral("discount")).toDouble();
+            order[QLatin1String("discount")] = query.value(QStringLiteral("discount")).toDouble();
             order[QLatin1String("coupon_code")] =
                 query.value(QStringLiteral("coupon_code")).toString();
             order[QLatin1String("payment_method")] =
@@ -686,8 +685,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             return;
         }
 
-        const QString requestId =
-            request.value(QLatin1String("request_id")).toString().trimmed();
+        const QString requestId = request.value(QLatin1String("request_id")).toString().trimmed();
         if (!requestId.isEmpty()) {
             QSqlQuery previous = m_dbHandler->getOrderByRequestId(session.userId, requestId);
             if (!previous.isActive()) {
@@ -698,8 +696,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             }
             if (previous.next()) {
                 response[QLatin1String("success")] = true;
-                response[QLatin1String("order_id")] =
-                    previous.value(QStringLiteral("id")).toInt();
+                response[QLatin1String("order_id")] = previous.value(QStringLiteral("id")).toInt();
                 response[QLatin1String("total_price")] =
                     previous.value(QStringLiteral("total_price")).toDouble();
                 response[QLatin1String("status")] =
@@ -723,8 +720,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
             return;
         }
 
-        QString paymentMethod =
-            request.value(QLatin1String("payment_method")).toString().trimmed();
+        QString paymentMethod = request.value(QLatin1String("payment_method")).toString().trimmed();
         if (paymentMethod.isEmpty())
             paymentMethod = QStringLiteral("cash");
         if (paymentMethod != QLatin1String("cash") && paymentMethod != QLatin1String("wallet")) {
@@ -857,8 +853,7 @@ void ConnectionHandler::dispatchCommand(const QJsonObject &request)
 
         // Coupon validation, canonical pricing, order creation, item snapshots,
         // wallet debit and coupon consumption are committed as one DB transaction.
-        const QString couponCode =
-            request.value(QLatin1String("coupon_code")).toString().trimmed();
+        const QString couponCode = request.value(QLatin1String("coupon_code")).toString().trimmed();
         orderData[QLatin1String("coupon_code")] = couponCode;
 
         int orderId = -1;

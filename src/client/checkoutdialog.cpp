@@ -120,8 +120,9 @@ void CheckoutDialog::onApplyCoupon()
 
     QMessageBox::information(
         this, QStringLiteral("کد تخفیف"),
-        QStringLiteral("کد تخفیف همراه سفارش به سرور ارسال می‌شود؛ "
-                     "اعمال آن به تأیید سرور بستگی دارد."));
+        QStringLiteral(
+            "کد تخفیف همراه سفارش به سرور ارسال می‌شود؛ "
+            "اعمال آن به تأیید سرور بستگی دارد."));
 }
 
 void CheckoutDialog::refreshTotals()
@@ -130,11 +131,13 @@ void CheckoutDialog::refreshTotals()
 
     if (!m_couponCode.isEmpty())
         ui->discountLabel->setText(
-            QStringLiteral("کد تخفیف %1 پس از بررسی سرور اعمال می‌شود.").arg(m_couponCode));
+            QStringLiteral(
+                "کد تخفیف %1 پس از بررسی سرور اعمال می‌شود.")
+                .arg(m_couponCode));
     ui->discountLabel->setVisible(!m_couponCode.isEmpty());
 
-    ui->walletBalanceLabel->setText(
-        QStringLiteral("موجودی نهایی کیف پول در سرور بررسی می‌شود."));
+    ui->walletBalanceLabel->setText(QStringLiteral(
+        "موجودی نهایی کیف پول در سرور بررسی می‌شود."));
     ui->walletBalanceLabel->setVisible(wallet);
 
     ui->finalPriceLabel->setText(
@@ -148,6 +151,7 @@ void CheckoutDialog::refreshTotals()
             .arg(wallet ? QStringLiteral("#1e9e5b") : QStringLiteral("#888888")));
     if (auto *okButton = ui->buttonBox->button(QDialogButtonBox::Ok)) {
         okButton->setEnabled(true);
-        okButton->setToolTip(QStringLiteral("موجودی نهایی هنگام ثبت سفارش در سرور بررسی می‌شود."));
+        okButton->setToolTip(QStringLiteral(
+            "موجودی نهایی هنگام ثبت سفارش در سرور بررسی می‌شود."));
     }
 }

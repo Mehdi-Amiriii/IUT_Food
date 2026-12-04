@@ -234,18 +234,17 @@ void Client::onCartMenuAboutToShow()
 void Client::onShowCheckoutDialog()
 {
     if (m_checkoutPending) {
-        QMessageBox::information(
-            this, QStringLiteral("ثبت سفارش"),
-            QStringLiteral("درخواست قبلی هنوز تعیین تکلیف نشده است؛ ""تا دریافت پاسخ صبر کنید."));
+        QMessageBox::information(this, QStringLiteral("ثبت سفارش"),
+                                 QStringLiteral("درخواست قبلی هنوز تعیین تکلیف نشده است؛ "
+                                                "تا دریافت پاسخ صبر کنید."));
         return;
     }
 
     NetworkManager &net = NetworkManager::instance();
     if (!net.isConnected() || !net.hasSession()) {
-        QMessageBox::warning(
-            this, QStringLiteral("عدم اتصال به سرور"),
-            QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید "
-                         "و نشست کاربری معتبر داشته باشید."));
+        QMessageBox::warning(this, QStringLiteral("عدم اتصال به سرور"),
+                             QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید "
+                                            "و نشست کاربری معتبر داشته باشید."));
         return;
     }
 
@@ -282,9 +281,8 @@ void Client::onShowCheckoutDialog()
 
     QJsonArray requestedItems;
     for (auto it = cartItems.constBegin(); it != cartItems.constEnd(); ++it) {
-        requestedItems.append(QJsonObject{
-            {QStringLiteral("id"), it.key()},
-            {QStringLiteral("quantity"), it.value().quantity}});
+        requestedItems.append(QJsonObject{{QStringLiteral("id"), it.key()},
+                                          {QStringLiteral("quantity"), it.value().quantity}});
     }
 
     QJsonObject request;
@@ -331,7 +329,7 @@ void Client::onServerJsonReceived(const QJsonObject &response)
         QMessageBox::critical(
             this, QStringLiteral("پاسخ نامعتبر سرور"),
             QStringLiteral("پاسخ سرور ناقص است؛ درخواست با همان شناسه نگه داشته شد "
-                         "تا پس از اتصال دوباره پیگیری شود."));
+                           "تا پس از اتصال دوباره پیگیری شود."));
         return;
     }
     m_checkoutPending = false;
@@ -354,11 +352,10 @@ void Client::onServerJsonReceived(const QJsonObject &response)
     if (m_cartPopup)
         m_cartPopup->updateContent();
 
-    statusBar()->showMessage(
-        QStringLiteral("سفارش شماره %1 با مبلغ %2 تومان ثبت شد")
-            .arg(orderId)
-            .arg(QString::number(finalTotal, 'f', 0)),
-        7000);
+    statusBar()->showMessage(QStringLiteral("سفارش شماره %1 با مبلغ %2 تومان ثبت شد")
+                                 .arg(orderId)
+                                 .arg(QString::number(finalTotal, 'f', 0)),
+                             7000);
     emit historyChanged();
 
     if (m_trackerDialog)
@@ -389,12 +386,12 @@ void Client::onNetworkStatusChanged()
         m_connLabel->setText(QStringLiteral("آفلاین"));
         if (m_checkoutPending) {
             statusBar()->showMessage(
-                QStringLiteral("اتصال قطع شد؛ نتیجه سفارش هنوز مشخص نیست و درخواست برای پیگیری نگه داشته شده است."),
+                QStringLiteral(
+                    "اتصال قطع شد؛ نتیجه سفارش هنوز مشخص نیست و درخواست برای پیگیری نگه داشته شده است."),
                 0);
         } else {
             statusBar()->showMessage(
-                QStringLiteral("آفلاین — برای ثبت سفارش باید اتصال به سرور برقرار باشد."),
-                6000);
+                QStringLiteral("آفلاین — برای ثبت سفارش باید اتصال به سرور برقرار باشد."), 6000);
         }
     }
 }

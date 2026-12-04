@@ -95,9 +95,9 @@ void ProfilePanel::refreshWallet()
             m_walletTxList->clear();
         net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("get_wallet_balance")},
                                  {QStringLiteral("user_id"), m_userId}});
-        net.sendJson(QJsonObject{
-            {QStringLiteral("command"), QStringLiteral("get_wallet_transactions")},
-            {QStringLiteral("user_id"), m_userId}});
+        net.sendJson(
+            QJsonObject{{QStringLiteral("command"), QStringLiteral("get_wallet_transactions")},
+                        {QStringLiteral("user_id"), m_userId}});
         return;
     }
     if (m_walletBalanceLabel)
@@ -146,22 +146,21 @@ void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
                     .arg(orderId)
                     .arg(order.value(QLatin1String("restaurant_name")).toString(),
                          OrderStatus::toPersian(order.value(QLatin1String("status")).toString()));
-            const QString scheduledFor =
-                order.value(QLatin1String("scheduled_for")).toString();
+            const QString scheduledFor = order.value(QLatin1String("scheduled_for")).toString();
             if (!scheduledFor.isEmpty())
                 displayText += QStringLiteral(" — تحویل رزروشده: %1").arg(scheduledFor);
             const double discount = order.value(QLatin1String("discount")).toDouble();
             if (discount > 0.0)
-                displayText += QStringLiteral(" — تخفیف: %1 تومان")
-                                   .arg(QString::number(discount, 'f', 0));
-            if (order.value(QLatin1String("payment_method")).toString() ==
-                QLatin1String("wallet"))
+                displayText +=
+                    QStringLiteral(" — تخفیف: %1 تومان").arg(QString::number(discount, 'f', 0));
+            if (order.value(QLatin1String("payment_method")).toString() == QLatin1String("wallet"))
                 displayText += QStringLiteral(" — کیف پول");
             auto *item = new QListWidgetItem(displayText, m_historyList);
             item->setData(Qt::UserRole, orderId);
         }
         if (m_historyList && orders.isEmpty())
-            m_historyList->addItem(QStringLiteral("هنوز سفارشی ثبت نکرده‌اید."));
+            m_historyList->addItem(
+                QStringLiteral("هنوز سفارشی ثبت نکرده‌اید."));
         return;
     }
 
@@ -181,20 +180,19 @@ void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
             const double amount = tx.value(QLatin1String("amount")).toDouble();
             const int orderId = tx.value(QLatin1String("order_id")).toInt();
             const QString kind = tx.value(QLatin1String("kind")).toString();
-            QString text = (kind == QLatin1String("topup"))
-                               ? QStringLiteral("شارژ کیف پول — %1 تومان")
-                                     .arg(QString::number(amount, 'f', 0))
-                               : QStringLiteral("پرداخت سفارش #%1 — %2 تومان")
-                                     .arg(orderId)
-                                     .arg(QString::number(amount, 'f', 0));
+            QString text =
+                (kind == QLatin1String("topup"))
+                    ? QStringLiteral("شارژ کیف پول — %1 تومان").arg(QString::number(amount, 'f', 0))
+                    : QStringLiteral("پرداخت سفارش #%1 — %2 تومان")
+                          .arg(orderId)
+                          .arg(QString::number(amount, 'f', 0));
             text += QStringLiteral(" (%1)").arg(tx.value(QLatin1String("created_at")).toString());
             m_walletTxList->addItem(text);
         }
         return;
     }
 
-    if (command == QLatin1String("update_order_status") &&
-        m_pendingStatusOrderId > 0) {
+    if (command == QLatin1String("update_order_status") && m_pendingStatusOrderId > 0) {
         const int orderId = m_pendingStatusOrderId;
         m_pendingStatusOrderId = -1;
         if (response.value(QLatin1String("success")).toBool()) {
@@ -377,8 +375,7 @@ QWidget *ProfilePanel::createWalletPage()
 
     auto *chargeButton =
         new QPushButton(QStringLiteral("شارژ کیف پول (درگاه پرداخت هنوز فعال نیست)"), balanceBox);
-    chargeButton->setToolTip(
-        QStringLiteral("شارژ کیف پول تا اتصال درگاه پرداخت غیرفعال است."));
+    chargeButton->setToolTip(QStringLiteral("شارژ کیف پول تا اتصال درگاه پرداخت غیرفعال است."));
     chargeButton->setEnabled(false);
     balanceLayout->addWidget(chargeButton);
     layout->addWidget(balanceBox);
@@ -386,7 +383,6 @@ QWidget *ProfilePanel::createWalletPage()
     layout->addWidget(new QLabel(QStringLiteral("آخرین تراکنش‌ها:"), page));
     m_walletTxList = new QListWidget(page);
     layout->addWidget(m_walletTxList, 1);
-
 
 
     return page;
@@ -521,11 +517,11 @@ QWidget *ProfilePanel::createOrderDetailPage()
                 m_pendingReviewRating = ratingSpinBox->value();
                 m_pendingReviewText = reviewTextEdit->toPlainText().trimmed();
                 submitReviewButton->setEnabled(false);
-                net.sendJson(QJsonObject{
-                    {QStringLiteral("command"), QStringLiteral("submit_review")},
-                    {QStringLiteral("order_id"), m_currentOrderId},
-                    {QStringLiteral("rating"), m_pendingReviewRating},
-                    {QStringLiteral("review_text"), m_pendingReviewText}});
+                net.sendJson(
+                    QJsonObject{{QStringLiteral("command"), QStringLiteral("submit_review")},
+                                {QStringLiteral("order_id"), m_currentOrderId},
+                                {QStringLiteral("rating"), m_pendingReviewRating},
+                                {QStringLiteral("review_text"), m_pendingReviewText}});
             });
     ratingLayout->addRow(QStringLiteral("امتیاز شما:"), ratingSpinBox);
     ratingLayout->addRow(QStringLiteral("متن نظر:"), reviewTextEdit);
@@ -667,8 +663,7 @@ void ProfilePanel::markOrderDelivered()
     }
 
     m_pendingStatusOrderId = m_currentOrderId;
-    net.sendJson(QJsonObject{
-        {QStringLiteral("command"), QStringLiteral("update_order_status")},
-        {QStringLiteral("order_id"), m_currentOrderId},
-        {QStringLiteral("new_status"), QString(OrderStatus::Delivered)}});
-    }
+    net.sendJson(QJsonObject{{QStringLiteral("command"), QStringLiteral("update_order_status")},
+                             {QStringLiteral("order_id"), m_currentOrderId},
+                             {QStringLiteral("new_status"), QString(OrderStatus::Delivered)}});
+}
