@@ -311,10 +311,9 @@ void Client::onServerJsonReceived(const QJsonObject &response)
         response.value(QLatin1String("command")).toString() != QLatin1String("place_order"))
         return;
 
-    m_checkoutPending = false;
-    m_pendingCheckoutPayload = QJsonObject();
-
     if (!response.value(QLatin1String("success")).toBool()) {
+        m_checkoutPending = false;
+        m_pendingCheckoutPayload = QJsonObject();
         QString message = response.value(QLatin1String("message")).toString();
         if (message.isEmpty())
             message = response.value(QLatin1String("error")).toString();
