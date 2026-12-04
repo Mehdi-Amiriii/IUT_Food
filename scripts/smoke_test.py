@@ -369,6 +369,12 @@ def main():
     r = admin.request({"command": "get_orders"})
     check("get_orders (all)", len(r["data"]) >= 3, f"n={len(r['data'])}")
 
+    r = customer.request({"command": "get_my_orders"})
+    my_orders = r.get("data", [])
+    check("customer reads only own server-side order history",
+          r.get("success") is True and any(o["id"] == order_id for o in my_orders),
+          str(my_orders)[:120])
+
     # ---- role-specific status transition + push notification ---------------
     _ = customer.drain(0.4)  # clear old traffic
     r = customer.request({"command": "update_order_status",
@@ -450,8 +456,12 @@ def main():
     check("get_wallet_balance", balance0 >= 0, str(r)[:80])
 
     r = customer.request({"command": "get_wallet_balance", "user_id": 1})
-    check("foreign wallet read forbidden",
-          r.get("success") is False and r.get("error") == "forbidden", str(r)[:90])
+    check("wallet owner comes from authenticated session",
+          abs(r.get("balance", -1) - balance0) < 0.01, str(r)[:90])
+
+    r = customer.request({"command": "get_wallet_transactions", "user_id": 1})
+    check("customer reads own wallet transaction history",
+          r.get("success") is True and isinstance(r.get("data"), list), str(r)[:90])
 
     r = customer.request({"command": "charge_wallet", "user_id": 2, "amount": 150000})
     check("unverified wallet top-up rejected",
@@ -490,22 +500,28 @@ def main():
     check("validate_coupon unknown rejected", r.get("ok") is False)
 
     # wallet order with a coupon through place_order (server-side flow)
-    r = customer.request({"command": "place_order",
-                          "customer_id": 2, "restaurant_id": pizza["id"],
-                          "total_price": 1, "payment_method": "wallet",
-                          "coupon_code": "SMOKE10",
-                          "items": [{"id": 7, "name": "forged name",
-                                     "price": 1, "quantity": 2}]})
+    coupon_order_request = {"command": "place_order", "request_id": "smoke-idempotent-coupon-order",
+                           "customer_id": 2, "restaurant_id": pizza["id"],
+                           "total_price": 1, "payment_method": "wallet",
+                           "coupon_code": "SMOKE10",
+                           "items": [{"id": 7, "name": "forged name",
+                                      "price": 1, "quantity": 2}]}
+    r = customer.request(coupon_order_request)
     check("place_order wallet uses canonical price and coupon",
           r.get("success") is True and abs(r.get("total_price", 0) - 162000) < 0.01,
           str(r)[:120])
+    first_coupon_order_id = r.get("order_id")
+    retry = customer.request(coupon_order_request)
+    check("retry with same request id does not duplicate or recharge",
+          retry.get("success") is True and retry.get("order_id") == first_coupon_order_id
+          and abs(retry.get("total_price", 0) - 162000) < 0.01, str(retry)[:120])
 
     r = customer.request({"command": "get_wallet_balance", "user_id": 2})
     check("wallet deducted by canonical total",
           abs(r.get("balance", 0) - (balance0 - 162000)) < 0.01,
           str(r)[:80])
 
-    # overdraw attempt must fail and cancel the order
+    # An invalid checkout must fail without leaving a partial order.
     r = customer.request({"command": "place_order",
                           "customer_id": 2, "restaurant_id": pizza["id"],
                           "total_price": 99999999, "payment_method": "wallet",
