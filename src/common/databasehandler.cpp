@@ -799,6 +799,7 @@ bool DataBaseHandler::addOrderItems(int orderId, const QMap<int, CartItem> &item
         if (previous.next()) {
             const int previousId = previous.value(QStringLiteral("id")).toInt();
             const double previousTotal = previous.value(QStringLiteral("total_price")).toDouble();
+            previous.finish();
             if (!m_db.commit()) {
                 if (errorMessage)
                     *errorMessage = QStringLiteral("بازیابی سفارش قبلی ناموفق بود.");
@@ -926,6 +927,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     customer.bindValue(QStringLiteral(":id"), customerId);
     if (!customer.exec() || !customer.next())
         return fail(QStringLiteral("حساب مشتری معتبر یا فعال نیست."));
+    customer.finish();
 
     QSqlQuery restaurant(m_db);
     restaurant.prepare(QStringLiteral(
@@ -964,6 +966,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
         if (!(subtotal > 0.0) || subtotal > 1.0e14)
             return fail(QStringLiteral("مبلغ سفارش خارج از محدوده مجاز است."));
     }
+    menu.finish();
 
     double discount = 0.0;
     int couponId = -1;
@@ -996,6 +999,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
     if (!insertOrder.exec())
         return fail(QStringLiteral("ثبت اطلاعات سفارش در پایگاه داده ناموفق بود."));
     const int newOrderId = insertOrder.lastInsertId().toInt();
+    insertOrder.finish();
     if (newOrderId <= 0)
         return fail(QStringLiteral("شناسه سفارش ایجاد نشد."));
 
@@ -1012,6 +1016,8 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
         if (!insertItem.exec())
             return fail(QStringLiteral("ذخیره اقلام سفارش ناموفق بود."));
     }
+    menu.finish();
+    insertItem.finish();
 
     if (paymentMethod == QLatin1String("wallet")) {
         QSqlQuery debit(m_db);
@@ -1023,6 +1029,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
         debit.bindValue(QStringLiteral(":customer"), customerId);
         if (!debit.exec() || debit.numRowsAffected() != 1)
             return fail(QStringLiteral("موجودی کیف پول برای مبلغ نهایی سفارش کافی نیست."));
+        debit.finish();
 
         QSqlQuery walletTx(m_db);
         walletTx.prepare(QStringLiteral(
@@ -1033,6 +1040,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
         walletTx.bindValue(QStringLiteral(":order"), newOrderId);
         if (!walletTx.exec())
             return fail(QStringLiteral("ثبت تراکنش کیف پول ناموفق بود."));
+        walletTx.finish();
     }
 
     if (couponId > 0) {
@@ -1046,6 +1054,7 @@ bool DataBaseHandler::placeOrderAtomically(const QJsonObject &orderData,
         consume.bindValue(QStringLiteral(":id"), couponId);
         if (!consume.exec() || consume.numRowsAffected() != 1)
             return fail(QStringLiteral("ظرفیت یا اعتبار کد تخفیف در همین لحظه تغییر کرده است."));
+        consume.finish();
     }
 
     if (!m_db.commit()) {
