@@ -24,6 +24,8 @@
 
 #include <QAction>
 #include <QDebug>
+#include <QJsonArray>
+#include <QUuid>
 #include <QEvent>
 #include <QLabel>
 #include <QMenuBar>
@@ -86,6 +88,7 @@ Client::Client(int userId, const QString &username, DataBaseHandler *dbHandler, 
     // Push notifications from the server (restaurant confirms/ships an order).
     connect(&net, &NetworkManager::orderStatusUpdated, this, &Client::onOrderStatusUpdated);
     connect(&net, &NetworkManager::chatMessageReceived, this, &Client::onNewChatMessage);
+    connect(&net, &NetworkManager::jsonReceived, this, &Client::onServerJsonReceived);
 
     // v2.15: the chimes behind those pushes live in NotificationSound;
     // this menu is the single switch that mutes them, remembered by
@@ -229,149 +232,131 @@ void Client::onCartMenuAboutToShow()
 
 void Client::onShowCheckoutDialog()
 {
+    if (m_checkoutPending) {
+        QMessageBox::information(
+            this, QStringLiteral("ثبت سفارش"),
+            QStringLiteral("درخواست قبلی هنوز تعیین تکلیف نشده است؛ لطفاً تا دریافت پاسخ صبر کنید."));
+        return;
+    }
+
+    NetworkManager &net = NetworkManager::instance();
+    if (!net.isConnected() || !net.hasSession()) {
+        QMessageBox::warning(
+            this, QStringLiteral("عدم اتصال به سرور"),
+            QStringLiteral("برای ثبت سفارش باید به سرور متصل باشید و نشست کاربری معتبر داشته باشید."));
+        return;
+    }
+
     if (m_cartMenu && m_cartMenu->isVisible())
         m_cartMenu->hide();
 
     ShoppingCart *cart = ShoppingCart::getInstance();
-    if (cart->getItems().isEmpty()) {
+    const auto &cartItems = cart->getItems();
+    if (cartItems.isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("سبد خالی"),
                              QStringLiteral("سبد خرید شما خالی است!"));
         return;
+    }
+
+    const int restaurantId =
+        cartItems.first().foodData.value(QLatin1String("restaurant_id")).toInt();
+    if (restaurantId <= 0) {
+        QMessageBox::warning(this, QStringLiteral("سبد خرید"),
+                             QStringLiteral("رستوران سبد خرید معتبر نیست."));
+        return;
+    }
+    for (auto it = cartItems.constBegin(); it != cartItems.constEnd(); ++it) {
+        if (it.value().foodData.value(QLatin1String("restaurant_id")).toInt() != restaurantId) {
+            QMessageBox::warning(
+                this, QStringLiteral("سبد خرید"),
+                QStringLiteral("تمام غذاهای یک سفارش باید متعلق به یک رستوران باشند."));
+            return;
+        }
     }
 
     CheckoutDialog checkoutDialog(cart, m_userId, m_dbHandler, this);
     if (checkoutDialog.exec() != QDialog::Accepted)
         return;
 
-    double finalTotal = cart->getTotalPrice() - checkoutDialog.discount();
-    const QString paymentMethod = checkoutDialog.paymentMethod();
+    QJsonArray requestedItems;
+    for (auto it = cartItems.constBegin(); it != cartItems.constEnd(); ++it) {
+        requestedItems.append(QJsonObject{
+            {QStringLiteral("id"), it.key()},
+            {QStringLiteral("quantity"), it.value().quantity}});
+    }
 
-    // Wallet payment: verify the balance BEFORE creating the order so a
-    // failed payment never leaves an orphan row behind.
-    if (paymentMethod == QLatin1String("wallet") &&
-        m_dbHandler->getWalletBalance(m_userId) < finalTotal) {
-        QMessageBox::warning(
-            this, QStringLiteral("موجودی کافی نیست"),
-            QStringLiteral(
-                "موجودی کیف پول شما کافی نیست.\n"
-                "از پنل پروفایل می‌توانید کیف پول را شارژ کنید."));
+    QJsonObject request;
+    request[QLatin1String("command")] = QLatin1String("place_order");
+    request[QLatin1String("request_id")] = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    request[QLatin1String("customer_id")] = m_userId;
+    request[QLatin1String("restaurant_id")] = restaurantId;
+    request[QLatin1String("payment_method")] = checkoutDialog.paymentMethod();
+    request[QLatin1String("coupon_code")] = checkoutDialog.couponCode();
+    request[QLatin1String("scheduled_for")] = checkoutDialog.scheduledForIso();
+    request[QLatin1String("items")] = requestedItems;
+
+    // Keep the exact request (including its idempotency key) until the
+    // server answers. If the socket reconnects, retrying this same payload
+    // cannot create a duplicate order.
+    m_pendingCheckoutPayload = request;
+    m_checkoutPending = true;
+    net.sendJson(m_pendingCheckoutPayload);
+    statusBar()->showMessage(QStringLiteral("در حال ثبت سفارش روی سرور…"), 0);
+}
+
+void Client::onServerJsonReceived(const QJsonObject &response)
+{
+    if (!m_checkoutPending ||
+        response.value(QLatin1String("type")).toString() != QLatin1String("response") ||
+        response.value(QLatin1String("command")).toString() != QLatin1String("place_order"))
+        return;
+
+    m_checkoutPending = false;
+    m_pendingCheckoutPayload = QJsonObject();
+
+    if (!response.value(QLatin1String("success")).toBool()) {
+        QString message = response.value(QLatin1String("message")).toString();
+        if (message.isEmpty())
+            message = response.value(QLatin1String("error")).toString();
+        if (message.isEmpty())
+            message = QStringLiteral("سرور نتوانست سفارش را ثبت کند.");
+        QMessageBox::warning(this, QStringLiteral("ثبت سفارش ناموفق بود"), message);
+        statusBar()->showMessage(QStringLiteral("ثبت سفارش ناموفق بود."), 5000);
         return;
     }
 
-    // Build the order payload.  The database assigns the real id, so no
-    // timestamp-derived id collisions can happen anymore.
-    QJsonObject orderData;
-    orderData[QLatin1String("customer_id")] = m_userId;
-    orderData[QLatin1String("restaurant_id")] =
-        cart->getItems().first().foodData.value(QLatin1String("restaurant_id")).toInt();
-    orderData[QLatin1String("status")] = QString::fromLatin1("pending");
-    orderData[QLatin1String("total_price")] = finalTotal;
-    orderData[QLatin1String("discount")] = checkoutDialog.discount();
-    orderData[QLatin1String("coupon_code")] = checkoutDialog.couponCode();
-    orderData[QLatin1String("payment_method")] = paymentMethod;
-    orderData[QLatin1String("created_at")] =
-        QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd hh:mm:ss"));
-
-    // v2.11: optional pickup-slot reservation.  The dialog clamps the
-    // picker, so this is a belt-and-braces re-check of the same rules
-    // the server applies to protocol-placed orders.
-    const QString scheduledFor = checkoutDialog.scheduledForIso();
-    if (!scheduledFor.isEmpty()) {
-        const ReservationCheck reservation =
-            validateReservation(QDateTime::currentDateTime(), scheduledFor);
-        if (!reservation.ok) {
-            QMessageBox::warning(this, QStringLiteral("رزرو سفارش"), reservation.message);
-            return;
-        }
-        orderData[QLatin1String("scheduled_for")] = reservation.normalized;
-
-        // v2.12: a scheduled pickup is a reservation against the
-        // restaurant's weekly plan - a dish the kitchen does not serve
-        // that day is refused, the same rule the server enforces.
-        const int restaurantId = orderData.value(QLatin1String("restaurant_id")).toInt();
-        if (m_dbHandler->hasMealPlan(restaurantId)) {
-            const QDate planDay = QDateTime::fromString(reservation.normalized, Qt::ISODate).date();
-            const QSet<int> served =
-                m_dbHandler->planFoodIds(restaurantId, MealPlan::weekdayOf(planDay));
-            QStringList missing;
-            for (auto it = cart->getItems().cbegin(); it != cart->getItems().cend(); ++it) {
-                if (!served.contains(it.key()))
-                    missing << it.value().foodData.value(QLatin1String("name")).toString();
-            }
-            if (!missing.isEmpty()) {
-                QMessageBox::warning(
-                    this, QStringLiteral("رزرو سفارش"),
-                    QStringLiteral("برنامه هفتگی این رستوران برای روز %1 این غذاها را ندارد: %2.\n"
-                                   "روز دیگری را انتخاب کنید یا غذای دیگری به سبد بگذارید.")
-                        .arg(MealPlan::dayName(MealPlan::weekdayOf(planDay)),
-                             missing.join(QStringLiteral("، "))));
-                return;
-            }
-        }
-    }
-
-    const int newOrderId = m_dbHandler->createNewOrder(orderData);
-    if (newOrderId <= 0) {
-        QMessageBox::critical(this, QStringLiteral("خطا"),
-                              QStringLiteral("ثبت سفارش در پایگاه داده ناموفق بود."));
+    const int orderId = response.value(QLatin1String("order_id")).toInt();
+    const double finalTotal = response.value(QLatin1String("total_price")).toDouble();
+    if (orderId <= 0 || !(finalTotal > 0.0)) {
+        QMessageBox::critical(
+            this, QStringLiteral("پاسخ نامعتبر سرور"),
+            QStringLiteral("سرور پاسخ موفق اما ناقصی برای ثبت سفارش فرستاد. پیش از تلاش مجدد تاریخچه را بررسی کنید."));
         return;
     }
 
-    if (!m_dbHandler->addOrderItems(newOrderId, cart->getItems())) {
-        m_dbHandler->deleteOrder(newOrderId);
-        QMessageBox::critical(this, QStringLiteral("خطا"),
-                              QStringLiteral("ذخیره اقلام سفارش ناموفق بود."));
-        return;
-    }
+    // The order already exists on the server. This command only announces
+    // that committed order to the owning kitchen; it never creates a row.
+    QJsonObject announcement;
+    announcement[QLatin1String("command")] = QLatin1String("notify_order_placed");
+    announcement[QLatin1String("order_id")] = orderId;
+    announcement[QLatin1String("customer")] = m_username;
+    NetworkManager::instance().sendJson(announcement);
 
-    // The data layer recalculates item prices and discounts from the menu
-    // and coupon tables. Use that canonical total for payment, not the UI.
-    QSqlQuery canonicalOrder = m_dbHandler->getOrderDetails(newOrderId);
-    if (!canonicalOrder.next()) {
-        m_dbHandler->deleteOrder(newOrderId);
-        QMessageBox::critical(this, QStringLiteral("خطا"),
-                              QStringLiteral("بازیابی مبلغ نهایی سفارش ناموفق بود."));
-        return;
-    }
-    finalTotal = canonicalOrder.value(QStringLiteral("total_price")).toDouble();
-
-    // Wallet charge + coupon consumption happen only after the order and
-    // its items are safely on disk.
-    if (paymentMethod == QLatin1String("wallet")) {
-        if (m_dbHandler->getWalletBalance(m_userId) < finalTotal ||
-            !m_dbHandler->payFromWallet(m_userId, finalTotal, newOrderId)) {
-            m_dbHandler->deleteOrder(newOrderId);
-            QMessageBox::warning(this, QStringLiteral("پرداخت ناموفق"),
-                                 QStringLiteral("موجودی کیف پول برای مبلغ نهایی سفارش کافی نیست."));
-            return;
-        }
-    }
-    if (checkoutDialog.couponId() > 0)
-        m_dbHandler->consumeCoupon(checkoutDialog.couponId());
-
-    // Tell the other live sessions about the order WITHOUT re-inserting it
-    // (the old flow sent place_order again, creating duplicate rows).
-    if (NetworkManager::instance().isConnected()) {
-        QJsonObject note;
-        note[QLatin1String("command")] = QLatin1String("notify_order_placed");
-        note[QLatin1String("order_id")] = newOrderId;
-        note[QLatin1String("restaurant_id")] = orderData.value(QLatin1String("restaurant_id"));
-        note[QLatin1String("total_price")] = finalTotal;
-        note[QLatin1String("customer")] = m_username;
-        NetworkManager::instance().sendJson(note);
-    }
-
-    // The old code forgot this - the cart stayed full after paying.
+    ShoppingCart *cart = ShoppingCart::getInstance();
     cart->clearCart();
-    m_cartPopup->updateContent();
+    if (m_cartPopup)
+        m_cartPopup->updateContent();
 
-    statusBar()->showMessage(QStringLiteral("سفارش شما با شماره %1 ثبت شد").arg(newOrderId), 6000);
+    statusBar()->showMessage(
+        QStringLiteral("سفارش شماره %1 با مبلغ %2 تومان ثبت شد")
+            .arg(orderId)
+            .arg(QString::number(finalTotal, 'f', 0)),
+        7000);
     emit historyChanged();
 
-    // Open the live tracker so the customer immediately sees the pipeline.
     if (m_trackerDialog)
         m_trackerDialog->close();
-    m_trackerDialog = new OrderTrackerDialog(newOrderId, QString(OrderStatus::Pending), this);
+    m_trackerDialog = new OrderTrackerDialog(orderId, QString(OrderStatus::Pending), this);
     m_trackerDialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(m_trackerDialog, &QObject::destroyed, this, [this]() { m_trackerDialog = nullptr; });
     m_trackerDialog->show();
@@ -381,6 +366,12 @@ void Client::onNetworkStatusChanged()
 {
     const NetworkManager &net = NetworkManager::instance();
     if (net.isConnected()) {
+        if (m_checkoutPending && !m_pendingCheckoutPayload.isEmpty()) {
+            // Reuse the same request_id after reconnect: the server's
+            // idempotency key makes this safe even if the previous reply was lost.
+            net.sendJson(m_pendingCheckoutPayload);
+            statusBar()->showMessage(QStringLiteral("در حال پیگیری ثبت سفارش روی سرور…"), 0);
+        }
         // v2.8: pinned link state - and the TLS badge when the socket is
         // actually encrypted, so the demo screenshots prove it.
         m_connLabel->setText(net.isUsingTls() ? QStringLiteral("متصل به سرور (TLS)")
