@@ -330,9 +330,11 @@ void Client::onServerJsonReceived(const QJsonObject &response)
     if (orderId <= 0 || !(finalTotal > 0.0)) {
         QMessageBox::critical(
             this, QStringLiteral("پاسخ نامعتبر سرور"),
-            QStringLiteral("سرور پاسخ موفق اما ناقصی برای ثبت سفارش فرستاد. پیش از تلاش مجدد تاریخچه را بررسی کنید."));
+            QStringLiteral("پاسخ سرور ناقص است؛ درخواست با همان شناسه نگه داشته شد تا پس از اتصال دوباره پیگیری شود."));
         return;
     }
+    m_checkoutPending = false;
+    m_pendingCheckoutPayload = QJsonObject();
 
     // The order already exists on the server. This command only announces
     // that committed order to the owning kitchen; it never creates a row.
@@ -380,8 +382,7 @@ void Client::onNetworkStatusChanged()
     } else {
         m_connLabel->setText(QStringLiteral("آفلاین"));
         statusBar()->showMessage(
-            QStringLiteral(
-                "حالت آفلاین — سفارش‌ها به‌صورت محلی ثبت می‌شوند"),
+            QStringLiteral("آفلاین — برای ثبت سفارش باید اتصال به سرور برقرار باشد."),
             6000);
     }
 }
@@ -407,7 +408,7 @@ void Client::onOrderStatusUpdated(const QJsonObject &orderData)
     if (orderId <= 0 || newStatus.isEmpty())
         return;
 
-    m_dbHandler->updateOrderStatus(orderId, newStatus);
+    // The server owns order state; this client only refreshes its remote view.
     emit historyChanged();
 
     // Non-blocking live tracking: the pipeline dialog updates in place
