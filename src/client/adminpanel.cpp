@@ -96,10 +96,9 @@ void AdminPanel::setupUI()
     headerLayout->setSpacing(5);
     auto *title = new QLabel(QStringLiteral("مرکز مدیریت IUT-Food"), header);
     title->setObjectName(QStringLiteral("heroTitle"));
-    auto *subtitle = new QLabel(
-        QStringLiteral("مدیریت کاربران، سفارش‌ها،") +
-            QStringLiteral(" رستوران‌ها و سلامت سرویس"),
-        header);
+    QString subtitleText = QStringLiteral("مدیریت کاربران، سفارش‌ها،");
+    subtitleText += QStringLiteral(" رستوران‌ها و سلامت سرویس");
+    auto *subtitle = new QLabel(subtitleText, header);
     subtitle->setObjectName(QStringLiteral("heroDescription"));
     headerLayout->addWidget(title);
     headerLayout->addWidget(subtitle);
