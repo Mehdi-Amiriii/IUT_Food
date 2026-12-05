@@ -262,10 +262,9 @@ void ProfilePanel::setupUi()
     headerLayout->setSpacing(4);
     auto *title = new QLabel(QStringLiteral("پروفایل و حساب کاربری"), header);
     title->setObjectName(QStringLiteral("pageHeaderTitle"));
-    auto *subtitle = new QLabel(
-        QStringLiteral("تاریخچه سفارش‌ها، کیف پول و") +
-            QStringLiteral(" اطلاعات حساب خود را مدیریت کنید."),
-        header);
+    QString subtitleText = QStringLiteral("تاریخچه سفارش‌ها، کیف پول و");
+    subtitleText += QStringLiteral(" اطلاعات حساب خود را مدیریت کنید.");
+    auto *subtitle = new QLabel(subtitleText, header);
     subtitle->setObjectName(QStringLiteral("pageHeaderSubtitle"));
     headerLayout->addWidget(title);
     headerLayout->addWidget(subtitle);
