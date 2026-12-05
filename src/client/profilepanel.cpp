@@ -5,6 +5,7 @@
 
 #include <QDebug>
 #include <QFormLayout>
+#include <QFrame>
 #include <QJsonArray>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -24,7 +25,9 @@ ProfilePanel::ProfilePanel(DataBaseHandler *dbHandler, int userId, const QString
     : QWidget(parent), m_dbHandler(dbHandler), m_userId(userId), m_username(username)
 {
     setLayoutDirection(Qt::RightToLeft);
-    setFixedSize(580, 560);
+    resize(920, 660);
+    setMinimumSize(780, 560);
+    setWindowTitle(QStringLiteral("پروفایل کاربری"));
     NetworkManager &net = NetworkManager::instance();
     connect(&net, &NetworkManager::jsonReceived, this, &ProfilePanel::onServerJsonReceived);
     connect(&net, &NetworkManager::sessionEstablished, this,
@@ -248,12 +251,33 @@ void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
 
 void ProfilePanel::setupUi()
 {
-    auto *mainLayout = new QHBoxLayout(this);
-    mainLayout->setContentsMargins(8, 8, 8, 8);
-    mainLayout->setSpacing(8);
+    auto *rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(24, 22, 24, 24);
+    rootLayout->setSpacing(16);
+
+    auto *header = new QFrame(this);
+    header->setObjectName(QStringLiteral("sectionPanel"));
+    auto *headerLayout = new QVBoxLayout(header);
+    headerLayout->setContentsMargins(20, 16, 20, 16);
+    headerLayout->setSpacing(4);
+    auto *title = new QLabel(QStringLiteral("پروفایل و حساب کاربری"), header);
+    title->setObjectName(QStringLiteral("pageHeaderTitle"));
+    QString subtitleText = QStringLiteral("تاریخچه سفارش‌ها، کیف پول و");
+    subtitleText += QStringLiteral(" اطلاعات حساب خود را مدیریت کنید.");
+    auto *subtitle = new QLabel(subtitleText, header);
+    subtitle->setObjectName(QStringLiteral("pageHeaderSubtitle"));
+    headerLayout->addWidget(title);
+    headerLayout->addWidget(subtitle);
+    rootLayout->addWidget(header);
+
+    auto *mainLayout = new QHBoxLayout;
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->setSpacing(16);
 
     m_navigationList = new QListWidget(this);
-    m_navigationList->setFixedWidth(170);
+    m_navigationList->setObjectName(QStringLiteral("profileNavigation"));
+    m_navigationList->setFixedWidth(205);
+    m_navigationList->setSpacing(3);
     m_navigationList->addItem(QStringLiteral("تاریخچه سفارشات"));
     m_navigationList->addItem(QStringLiteral("کیف پول"));
     m_navigationList->addItem(QStringLiteral("تنظیمات پروفایل"));
@@ -264,8 +288,10 @@ void ProfilePanel::setupUi()
     m_contentStack->addWidget(createSettingsPage());    // index 2
     m_contentStack->addWidget(createOrderDetailPage()); // index 3
 
-    mainLayout->addWidget(m_contentStack, 1);
+    m_contentStack->setObjectName(QStringLiteral("profileContentStack"));
     mainLayout->addWidget(m_navigationList);
+    mainLayout->addWidget(m_contentStack, 1);
+    rootLayout->addLayout(mainLayout, 1);
 
     connect(m_navigationList, &QListWidget::currentRowChanged, this, [this](int index) {
         if (index < 0)

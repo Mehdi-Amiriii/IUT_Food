@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>440</width>
-    <height>520</height>
+    <width>580</width>
+    <height>650</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -17,8 +17,10 @@
    <enum>Qt::LayoutDirection::RightToLeft</enum>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin"><number>26</number></property><property name="topMargin"><number>24</number></property><property name="rightMargin"><number>26</number></property><property name="bottomMargin"><number>24</number></property><property name="spacing"><number>16</number></property>
    <item>
     <widget class="QLabel" name="summaryTitle">
+     <property name="objectName"><string>sectionTitle</string></property>
      <property name="text">
       <string>خلاصه سفارش شما:</string>
      </property>
@@ -104,6 +106,7 @@
    </item>
    <item>
     <widget class="QLabel" name="finalPriceLabel">
+     <property name="objectName"><string>pageHeaderTitle</string></property>
      <property name="styleSheet">
       <string notr="true">font-weight: bold; font-size: 15px;</string>
      </property>

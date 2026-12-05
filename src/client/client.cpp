@@ -44,6 +44,8 @@ Client::Client(int userId, const QString &username, DataBaseHandler *dbHandler, 
 {
     ui->setupUi(this);
     ui->welcomeLabel->setText(QStringLiteral("سلام %1! چه چیزی میل دارید؟").arg(m_username));
+    resize(1180, 780);
+    setMinimumSize(1000, 680);
     // v2.8: the release in the title bar, so a screenshot always tells
     // which build produced it.
     setWindowTitle(
@@ -161,6 +163,25 @@ void Client::setupActions()
     ui->typeFilterCombo->setToolTip(QStringLiteral("فیلتر نوع غذا"));
     ui->locationFilterCombo->setToolTip(
         QStringLiteral("فیلتر منطقه‌ی دانشگاه"));
+    // Quick category chips reuse the same restaurant search/filter flow.
+    const auto connectCategory = [this](const char *objectName, const QString &type) {
+        if (auto *button = findChild<QPushButton *>(QString::fromLatin1(objectName))) {
+            connect(button, &QPushButton::clicked, this, [this, type]() {
+                ui->typeFilterCombo->setCurrentText(type);
+                on_showRestaurantsButton_clicked();
+            });
+        }
+    };
+    connectCategory("categoryAllButton", QStringLiteral("همه"));
+    connectCategory("categoryIranianButton", QStringLiteral("ایرانی"));
+    connectCategory("categoryFastFoodButton", QStringLiteral("فست فود"));
+    connectCategory("categorySandwichButton", QStringLiteral("ساندویچ"));
+    if (auto *browseButton = findChild<QPushButton *>(QStringLiteral("browseAllButton")))
+        connect(browseButton, &QPushButton::clicked, ui->showRestaurantsButton,
+                &QPushButton::click);
+    if (auto *historyButton = findChild<QPushButton *>(QStringLiteral("recentOrdersButton")))
+        connect(historyButton, &QPushButton::clicked, this, &Client::on_actionProfile_triggered);
+
     auto *findShortcut = new QShortcut(QKeySequence::Find, this);
     connect(findShortcut, &QShortcut::activated, this, [this] {
         ui->searchLineEdit->setFocus(Qt::ShortcutFocusReason);
