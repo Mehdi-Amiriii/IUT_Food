@@ -39,13 +39,15 @@ void LoginDialog::buildUi()
                                                           : QStringLiteral("پنل مدیریت سیستم"));
     title->setObjectName("pageHeaderTitle");
     layout->addWidget(title);
-    auto *subtitle = new QLabel(
-        m_mode == Mode::Customer
-            ? QStringLiteral("برای ادامه، وارد حساب کاربری خود شوید.")
-            : m_mode == Mode::Restaurant
-                ? QStringLiteral("به پنل مدیریت رستوران خود وارد شوید.")
-                : QStringLiteral("دسترسی امن مدیر سامانه."),
-        this);
+    QString subtitleText;
+    if (m_mode == Mode::Customer) {
+        subtitleText = QStringLiteral("برای ادامه، وارد حساب کاربری خود شوید.");
+    } else if (m_mode == Mode::Restaurant) {
+        subtitleText = QStringLiteral("به پنل مدیریت رستوران خود وارد شوید.");
+    } else {
+        subtitleText = QStringLiteral("دسترسی امن مدیر سامانه.");
+    }
+    auto *subtitle = new QLabel(subtitleText, this);
     subtitle->setObjectName("pageHeaderSubtitle");
     subtitle->setWordWrap(true);
     layout->addWidget(subtitle);
