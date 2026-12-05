@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QFrame>
 #include <QFormLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -85,13 +86,33 @@ void AdminPanel::setupUI()
 {
     auto *central = new QWidget(this);
     auto *mainLayout = new QVBoxLayout(central);
+    mainLayout->setContentsMargins(26, 22, 26, 24);
+    mainLayout->setSpacing(16);
 
-    m_connectionLabel = new QLabel(QStringLiteral("در حال اتصال…"), this);
+    auto *header = new QFrame(central);
+    header->setObjectName(QStringLiteral("dashboardHeader"));
+    auto *headerLayout = new QVBoxLayout(header);
+    headerLayout->setContentsMargins(22, 18, 22, 18);
+    headerLayout->setSpacing(5);
+    auto *title = new QLabel(QStringLiteral("مرکز مدیریت IUT-Food"), header);
+    title->setObjectName(QStringLiteral("heroTitle"));
+    auto *subtitle = new QLabel(
+        QStringLiteral("مدیریت کاربران، سفارش‌ها، رستوران‌ها و سلامت سرویس"), header);
+    subtitle->setObjectName(QStringLiteral("heroDescription"));
+    headerLayout->addWidget(title);
+    headerLayout->addWidget(subtitle);
+    mainLayout->addWidget(header);
+
+    m_connectionLabel = new QLabel(QStringLiteral("در حال اتصال…"), central);
+    m_connectionLabel->setObjectName(QStringLiteral("connectionStatus"));
     m_connectionLabel->setAlignment(Qt::AlignCenter);
-    mainLayout->addWidget(m_connectionLabel);
+    m_connectionLabel->setMinimumHeight(36);
+    mainLayout->addWidget(m_connectionLabel, 0, Qt::AlignRight);
 
     tabWidget = new QTabWidget(central);
-    mainLayout->addWidget(tabWidget);
+    tabWidget->setObjectName(QStringLiteral("adminTabs"));
+    tabWidget->setDocumentMode(true);
+    mainLayout->addWidget(tabWidget, 1);
 
     setupUserTab();
     setupOrdersTab();
@@ -121,7 +142,19 @@ void AdminPanel::setupUI()
     setCentralWidget(central);
     setWindowTitle(QStringLiteral("IUT-Food — پنل مدیریت"));
     setLayoutDirection(Qt::RightToLeft);
-    setMinimumSize(880, 620);
+    setMinimumSize(1000, 680);
+    resize(1180, 760);
+
+    // Standardize all admin tables without changing their models or actions.
+    const auto tables = findChildren<QTableWidget *>();
+    for (QTableWidget *table : tables) {
+        table->setAlternatingRowColors(true);
+        table->setShowGrid(false);
+        table->verticalHeader()->hide();
+        table->horizontalHeader()->setMinimumHeight(38);
+        table->setWordWrap(false);
+        table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    }
 
     // The panel intentionally carries no hard-coded stylesheet any more:
     // it follows the global light/dark ThemeManager styles.
