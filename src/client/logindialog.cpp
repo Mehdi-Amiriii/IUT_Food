@@ -23,20 +23,32 @@ LoginDialog::LoginDialog(Mode mode, QWidget *parent)
     setWindowTitle(mode == Mode::Customer     ? QStringLiteral("ورود مشتری")
                    : mode == Mode::Restaurant ? QStringLiteral("ورود رستوران")
                                               : QStringLiteral("ورود مدیر سیستم"));
-    setFixedSize(420, mode == Mode::Restaurant ? 615 : 385);
+    setMinimumWidth(460);
+    setMinimumHeight(mode == Mode::Restaurant ? 650 : 430);
+    resize(500, mode == Mode::Restaurant ? 700 : 470);
 }
 
 void LoginDialog::buildUi()
 {
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(24, 24, 24, 24);
-    layout->setSpacing(14);
+    layout->setContentsMargins(30, 28, 30, 28);
+    layout->setSpacing(16);
 
     auto *title = new QLabel(m_mode == Mode::Customer     ? QStringLiteral("به IUT-Food خوش آمدید")
                              : m_mode == Mode::Restaurant ? QStringLiteral("پنل مدیریت رستوران")
                                                           : QStringLiteral("پنل مدیریت سیستم"));
-    title->setObjectName("titleLabel");
+    title->setObjectName("pageHeaderTitle");
     layout->addWidget(title);
+    auto *subtitle = new QLabel(
+        m_mode == Mode::Customer
+            ? QStringLiteral("برای ادامه، وارد حساب کاربری خود شوید.")
+            : m_mode == Mode::Restaurant
+                ? QStringLiteral("به پنل مدیریت رستوران خود وارد شوید.")
+                : QStringLiteral("دسترسی امن مدیر سامانه."),
+        this);
+    subtitle->setObjectName("pageHeaderSubtitle");
+    subtitle->setWordWrap(true);
+    layout->addWidget(subtitle);
 
     auto *form = new QFormLayout;
     form->setSpacing(10);
