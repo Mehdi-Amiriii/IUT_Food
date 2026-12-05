@@ -271,6 +271,9 @@ def wait_ui(step, pred, what, deadline_s=60, art_dir=None):
             step.ok(f"ui:{what}", f"{round(time.time() - t0, 1)}s")
             return True
         time.sleep(3)
+    if art_dir:
+        # Capture the actual screen before Step.fail raises and aborts the drive.
+        screencap(step, art_dir, f"failure_{what.replace(' ', '_')}.png")
     step.fail(f"ui:{what}", f"condition not met within {deadline_s}s")
     return False
 
@@ -414,6 +417,8 @@ def drive(step, art_dir, package, audit_path, audit_deadline_s=120):
     tap_node(step, parse_nodes(xml),
              lambda n: "ورود مدیر" in (n["desc"] + n["text"]) and n["clickable"],
              "admin entry")
+    # Keep evidence immediately after the tap, even if the dialog never opens.
+    screencap(step, art_dir, "02_after_admin_tap.png")
 
     # the dialog may take a while on the cold emulator - wait for the field
     def dialog_open(nodes, xml):
