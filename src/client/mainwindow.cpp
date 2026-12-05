@@ -108,17 +108,21 @@ void MainWindow::on_restaurantButton_clicked()
 
 void MainWindow::on_adminButton_clicked()
 {
-    // v2.2: the admin console is no longer a free ride - it asks for the
-    // admin credentials first and only then opens with a live session.
-    LoginDialog dialog(LoginDialog::Mode::Admin, this);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
+    // Use the asynchronous dialog API: nested event loops from exec() are
+    // unreliable on some mobile platform plugins, including Android.
+    auto *dialog = new LoginDialog(LoginDialog::Mode::Admin, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
 
-    if (!m_adminWindow) {
-        m_adminWindow = new AdminPanel(this);
-        connect(m_adminWindow, &QObject::destroyed, this, [this]() { m_adminWindow = nullptr; });
-    }
-    m_adminWindow->show();
-    m_adminWindow->raise();
-    m_adminWindow->activateWindow();
+    connect(dialog, &QDialog::accepted, this, [this]() {
+        if (!m_adminWindow) {
+            m_adminWindow = new AdminPanel(this);
+            connect(m_adminWindow, &QObject::destroyed, this,
+                    [this]() { m_adminWindow = nullptr; });
+        }
+        m_adminWindow->show();
+        m_adminWindow->raise();
+        m_adminWindow->activateWindow();
+    });
+
+    dialog->open();
 }
