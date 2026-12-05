@@ -24,7 +24,7 @@ public:
 private slots:
     void on_userButton_clicked();
     void on_restaurantButton_clicked();
-    void on_adminButton_clicked();
+    void showAdminLoginDialog();
 
 private:
     Ui::MainWindow *ui;
