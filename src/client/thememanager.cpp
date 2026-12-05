@@ -130,6 +130,18 @@ QLabel#connectionStatus { color: #27794a; background: #e7f5eb; border-radius: 10
 QListWidget#profileNavigation { background: #ffffff; border: 1px solid #e8e9e3; border-radius: 14px; padding: 8px; }
 QListWidget#profileNavigation::item { padding: 13px 12px; border-radius: 9px; margin: 3px 0; }
 QListWidget#profileNavigation::item:selected { background: #fff0e8; color: #a84720; font-weight: 700; }
+QWidget#MenuItemWidget, QWidget#RestaurantItemWidget { background: #ffffff; border: 1px solid #e8e9e3; border-radius: 12px; }
+QWidget#MenuItemWidget:hover, QWidget#RestaurantItemWidget:hover { border: 1px solid #efb08f; }
+QLabel#nameLabel { color: #30382f; font-size: 14px; font-weight: 700; }
+QLabel#descLabel, QLabel#restaurantLabel, QLabel#typeLabel, QLabel#locationLabel { color: #7d8478; }
+QLabel#priceLabel { color: #d85e2b; font-weight: 800; }
+QListView { background: #ffffff; border: 1px solid #e8e9e3; border-radius: 14px; padding: 8px; }
+QListView::item { padding: 12px; border-bottom: 1px solid #f0f1ec; }
+QListView::item:selected { background: #fff0e8; color: #a84720; }
+QDialogButtonBox { border-top: 1px solid #e8e9e3; padding-top: 12px; }
+QGroupBox { padding-top: 16px; }
+QLabel#messageLabel { color: #b64c2b; background: #fff0e8; border-radius: 8px; padding: 8px; }
+QLabel#walletBalanceLabel { color: #d85e2b; font-size: 25px; font-weight: 800; }
 )";
 
 const char *kDarkTheme = R"(
@@ -211,6 +223,18 @@ QLabel#connectionStatus { color: #a8e1b8; background: #243b2c; border-radius: 10
 QListWidget#profileNavigation { background: #202923; border: 1px solid #364239; border-radius: 14px; padding: 8px; }
 QListWidget#profileNavigation::item { padding: 13px 12px; border-radius: 9px; margin: 3px 0; }
 QListWidget#profileNavigation::item:selected { background: #493126; color: #ffd2b8; font-weight: 700; }
+QWidget#MenuItemWidget, QWidget#RestaurantItemWidget { background: #202923; border: 1px solid #364239; border-radius: 12px; }
+QWidget#MenuItemWidget:hover, QWidget#RestaurantItemWidget:hover { border: 1px solid #a85e3b; }
+QLabel#nameLabel { color: #edf0e9; font-size: 14px; font-weight: 700; }
+QLabel#descLabel, QLabel#restaurantLabel, QLabel#typeLabel, QLabel#locationLabel { color: #a0aa9f; }
+QLabel#priceLabel { color: #f08a55; font-weight: 800; }
+QListView { background: #1d2620; border: 1px solid #364239; border-radius: 14px; padding: 8px; }
+QListView::item { padding: 12px; border-bottom: 1px solid #303b33; }
+QListView::item:selected { background: #493126; color: #ffd2b8; }
+QDialogButtonBox { border-top: 1px solid #364239; padding-top: 12px; }
+QGroupBox { padding-top: 16px; }
+QLabel#messageLabel { color: #ffc2a7; background: #493126; border-radius: 8px; padding: 8px; }
+QLabel#walletBalanceLabel { color: #f08a55; font-size: 25px; font-weight: 800; }
 )";
 
 } // namespace
