@@ -288,8 +288,8 @@ void ProfilePanel::setupUi()
     m_contentStack->addWidget(createOrderDetailPage()); // index 3
 
     m_contentStack->setObjectName(QStringLiteral("profileContentStack"));
-    mainLayout->addWidget(m_contentStack, 1);
     mainLayout->addWidget(m_navigationList);
+    mainLayout->addWidget(m_contentStack, 1);
     rootLayout->addLayout(mainLayout, 1);
 
     connect(m_navigationList, &QListWidget::currentRowChanged, this, [this](int index) {
