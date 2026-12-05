@@ -100,7 +100,9 @@ void RestaurantWindow::setupUi()
     auto *headerTitle = new QLabel(QStringLiteral("مدیریت رستوران"), header);
     headerTitle->setObjectName(QStringLiteral("heroTitle"));
     auto *headerSubtitle = new QLabel(
-        QStringLiteral("منو، سفارش‌ها و ارتباط با مشتریان را از یکجا مدیریت کنید."), header);
+        QStringLiteral("منو، سفارش‌ها و ارتباط با مشتریان") +
+            QStringLiteral(" را از یکجا مدیریت کنید."),
+        header);
     headerSubtitle->setObjectName(QStringLiteral("heroDescription"));
     headerLayout->addWidget(headerTitle);
     headerLayout->addWidget(headerSubtitle);
