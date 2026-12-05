@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QComboBox>
 #include <QDateTime>
+#include <QFrame>
 #include <QJsonArray>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -88,12 +89,33 @@ void RestaurantWindow::setupUi()
 {
     auto *centralWidget = new QWidget(this);
     auto *mainLayout = new QVBoxLayout(centralWidget);
+    mainLayout->setContentsMargins(26, 22, 26, 24);
+    mainLayout->setSpacing(18);
 
-    auto *tabWidget = new QTabWidget();
+    auto *header = new QFrame(centralWidget);
+    header->setObjectName(QStringLiteral("dashboardHeader"));
+    auto *headerLayout = new QVBoxLayout(header);
+    headerLayout->setContentsMargins(24, 20, 24, 20);
+    headerLayout->setSpacing(6);
+    auto *headerTitle = new QLabel(QStringLiteral("مدیریت رستوران"), header);
+    headerTitle->setObjectName(QStringLiteral("heroTitle"));
+    auto *headerSubtitle = new QLabel(
+        QStringLiteral("منو، سفارش‌ها و ارتباط با مشتریان را از یکجا مدیریت کنید."), header);
+    headerSubtitle->setObjectName(QStringLiteral("heroDescription"));
+    headerLayout->addWidget(headerTitle);
+    headerLayout->addWidget(headerSubtitle);
+    mainLayout->addWidget(header);
+
+    auto *tabWidget = new QTabWidget(centralWidget);
+    tabWidget->setDocumentMode(true);
 
     // ----------------------------- profile tab -------------------------
     auto *profileTab = new QWidget();
     auto *profileForm = new QFormLayout(profileTab);
+    profileForm->setContentsMargins(24, 24, 24, 24);
+    profileForm->setHorizontalSpacing(18);
+    profileForm->setVerticalSpacing(16);
+    profileForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
     m_nameEdit = new QLineEdit();
     m_typeEdit = new QLineEdit();
@@ -114,10 +136,15 @@ void RestaurantWindow::setupUi()
     // ----------------------------- menu tab ----------------------------
     auto *menuTab = new QWidget();
     auto *menuLayout = new QHBoxLayout(menuTab);
+    menuLayout->setContentsMargins(18, 18, 18, 18);
+    menuLayout->setSpacing(18);
 
     auto *menuFormHolder = new QWidget();
     auto *foodForm = new QFormLayout(menuFormHolder);
-    foodForm->setContentsMargins(0, 0, 8, 0);
+    foodForm->setContentsMargins(8, 8, 8, 8);
+    foodForm->setHorizontalSpacing(12);
+    foodForm->setVerticalSpacing(12);
+    foodForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
     m_foodNameEdit = new QLineEdit();
     m_foodPriceEdit = new QLineEdit();
@@ -151,14 +178,18 @@ void RestaurantWindow::setupUi()
     m_menuTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_menuTable->setMinimumWidth(380);
 
-    menuLayout->addWidget(menuFormHolder);
-    menuLayout->addWidget(m_menuTable, 1);
+    menuFormHolder->setMinimumWidth(270);
+    menuFormHolder->setMaximumWidth(360);
+    menuLayout->addWidget(menuFormHolder, 1);
+    menuLayout->addWidget(m_menuTable, 2);
 
     tabWidget->addTab(menuTab, QStringLiteral("منو"));
 
     // ----------------------------- orders tab ---------------------------
     auto *ordersTab = new QWidget();
     auto *ordersLayout = new QVBoxLayout(ordersTab);
+    ordersLayout->setContentsMargins(18, 18, 18, 18);
+    ordersLayout->setSpacing(14);
 
     m_ordersTable = new QTableWidget(0, 6);
     m_ordersTable->setHorizontalHeaderLabels(
@@ -190,6 +221,8 @@ void RestaurantWindow::setupUi()
     // only the order's customer and this restaurant ever see the line.
     auto *chatTab = new QWidget();
     auto *chatLayout = new QVBoxLayout(chatTab);
+    chatLayout->setContentsMargins(18, 18, 18, 18);
+    chatLayout->setSpacing(12);
     m_chatOrderCombo = new QComboBox();
     m_chatOrderCombo->setPlaceholderText(
         QStringLiteral("سفارش مورد گفت‌وگو را انتخاب کنید…"));
@@ -212,23 +245,12 @@ void RestaurantWindow::setupUi()
 
     tabWidget->addTab(chatTab, QStringLiteral("گفت‌وگو"));
 
-    mainLayout->addWidget(tabWidget);
+    mainLayout->addWidget(tabWidget, 1);
     setCentralWidget(centralWidget);
-    resize(940, 620);
+    resize(1180, 760);
+    setMinimumSize(1000, 680);
     setLayoutDirection(Qt::RightToLeft);
     setWindowTitle(QStringLiteral("IUT-Food — پنل رستوران"));
-
-    this->setStyleSheet(QStringLiteral(R"(
-    QWidget { font-family: "Vazirmatn", "Segoe UI", sans-serif; font-size: 13px; background-color: #f4f6f8; color: #333; }
-    QLineEdit, QTextEdit, QComboBox, QTableWidget { border: 1px solid #ccc; border-radius: 6px; padding: 6px; background-color: #ffffff; }
-    QTableWidget { gridline-color: #ddd; selection-background-color: #cce5ff; }
-    QPushButton { background-color: #0078d7; color: white; border: none; border-radius: 6px; padding: 8px 14px; }
-    QPushButton:hover { background-color: #005fa3; }
-    QPushButton:disabled { background-color: #cccccc; color: #666666; }
-    QTabWidget::pane { border: 1px solid #aaa; border-radius: 8px; }
-    QTabBar::tab { background: #e0e0e0; border: 1px solid #ccc; border-bottom: none; padding: 8px 18px; border-top-left-radius: 8px; border-top-right-radius: 8px; margin-right: 2px; }
-    QTabBar::tab:selected { background: #ffffff; font-weight: bold; }
-)"));
 }
 
 void RestaurantWindow::setupConnections()
