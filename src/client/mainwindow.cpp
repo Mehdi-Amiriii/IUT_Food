@@ -13,10 +13,16 @@
 #include <QAction>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    // Connect explicitly: Android's Qt accessibility bridge exposes the
+    // button, but relying on auto-connectSlotsByName did not dispatch its
+    // clicked signal consistently in the emulator.
+    connect(ui->adminButton, &QPushButton::clicked, this,
+            &MainWindow::showAdminLoginDialog);
     // v2.8: the launcher titles itself like a product, not a debug window.
     setWindowTitle(QStringLiteral("IUT-Food %1 — سامانه سفارش غذای دانشگاه صنعتی اصفهان")
                        .arg(QString::fromLatin1(IUT_FOOD_VERSION)));
@@ -106,7 +112,7 @@ void MainWindow::on_restaurantButton_clicked()
     m_restaurantWindow->activateWindow();
 }
 
-void MainWindow::on_adminButton_clicked()
+void MainWindow::showAdminLoginDialog()
 {
     // Use the asynchronous dialog API: nested event loops from exec() are
     // unreliable on some mobile platform plugins, including Android.
@@ -124,5 +130,6 @@ void MainWindow::on_adminButton_clicked()
         m_adminWindow->activateWindow();
     });
 
-    dialog->open();
+    dialog->setModal(true);
+    dialog->show();
 }
