@@ -106,6 +106,30 @@ QLabel#roleIcon { color: #e86f35; font-size: 24px; font-weight: 700; }
 QPushButton#primaryRoleButton { background: #e86f35; border-radius: 9px; }
 QPushButton#secondaryRoleButton { background: #fff0e8; color: #b34e24; border: 1px solid #f6ddcf; }
 QPushButton#secondaryRoleButton:hover { background: #ffe4d5; }
+QFrame#dashboardHeader { background: #263b2d; border: none; border-radius: 22px; }
+QFrame#heroBadge { background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.20); border-radius: 18px; }
+QLabel#heroBadgeIcon { color: #ffc49f; font-size: 34px; font-weight: 800; }
+QLabel#heroBadgeText { color: #ffffff; font-size: 14px; font-weight: 700; }
+QLabel#pageTitle { color: #242a24; font-size: 25px; font-weight: 800; }
+QLabel#pageSubtitle { color: #7d8478; font-size: 12px; }
+QLabel#sectionTitle { color: #242a24; font-size: 19px; font-weight: 800; }
+QLabel#cardTitle { color: #30382f; font-size: 15px; font-weight: 800; }
+QFrame#dashboardCard { background: #ffffff; border: 1px solid #e8e9e3; border-radius: 15px; }
+QFrame#dashboardCard:hover { border: 1px solid #efb08f; }
+QPushButton#categoryChip { background: #ffffff; color: #555d52; border: 1px solid #e5e7df; border-radius: 18px; padding: 9px 20px; min-height: 22px; }
+QPushButton#categoryChip:hover { background: #fff0e8; color: #a84720; border-color: #efc3aa; }
+QPushButton#heroActionButton { background: #ffffff; color: #a84720; border: none; border-radius: 9px; padding: 10px 18px; max-width: 190px; }
+QPushButton#heroActionButton:hover { background: #fff0e8; }
+QPushButton#primaryActionButton { min-width: 145px; }
+QPushButton#secondaryActionButton { background: #fff0e8; color: #a84720; border: 1px solid #f3d9ca; }
+QPushButton#secondaryActionButton:hover { background: #ffe4d5; }
+QFrame#sectionPanel { background: #ffffff; border: 1px solid #e8e9e3; border-radius: 14px; }
+QLabel#pageHeaderTitle { color: #242a24; font-size: 23px; font-weight: 800; }
+QLabel#pageHeaderSubtitle { color: #7d8478; font-size: 12px; }
+QLabel#connectionStatus { color: #27794a; background: #e7f5eb; border-radius: 10px; padding: 7px 12px; font-weight: 700; }
+QListWidget#profileNavigation { background: #ffffff; border: 1px solid #e8e9e3; border-radius: 14px; padding: 8px; }
+QListWidget#profileNavigation::item { padding: 13px 12px; border-radius: 9px; margin: 3px 0; }
+QListWidget#profileNavigation::item:selected { background: #fff0e8; color: #a84720; font-weight: 700; }
 )";
 
 const char *kDarkTheme = R"(
@@ -163,6 +187,30 @@ QLabel#roleIcon { color: #f08a55; font-size: 24px; font-weight: 700; }
 QPushButton#primaryRoleButton { background: #e87942; border-radius: 9px; }
 QPushButton#secondaryRoleButton { background: #493126; color: #ffd2b8; border: 1px solid #654331; }
 QPushButton#secondaryRoleButton:hover { background: #5a392b; }
+QFrame#dashboardHeader { background: #263b2d; border: none; border-radius: 22px; }
+QFrame#heroBadge { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); border-radius: 18px; }
+QLabel#heroBadgeIcon { color: #ffc49f; font-size: 34px; font-weight: 800; }
+QLabel#heroBadgeText { color: #ffffff; font-size: 14px; font-weight: 700; }
+QLabel#pageTitle { color: #edf0e9; font-size: 25px; font-weight: 800; }
+QLabel#pageSubtitle { color: #a0aa9f; font-size: 12px; }
+QLabel#sectionTitle { color: #edf0e9; font-size: 19px; font-weight: 800; }
+QLabel#cardTitle { color: #edf0e9; font-size: 15px; font-weight: 800; }
+QFrame#dashboardCard { background: #202923; border: 1px solid #364239; border-radius: 15px; }
+QFrame#dashboardCard:hover { border: 1px solid #a85e3b; }
+QPushButton#categoryChip { background: #202923; color: #d4ddd1; border: 1px solid #364239; border-radius: 18px; padding: 9px 20px; min-height: 22px; }
+QPushButton#categoryChip:hover { background: #493126; color: #ffd2b8; border-color: #654331; }
+QPushButton#heroActionButton { background: #ffffff; color: #a84720; border: none; border-radius: 9px; padding: 10px 18px; max-width: 190px; }
+QPushButton#heroActionButton:hover { background: #fff0e8; }
+QPushButton#primaryActionButton { min-width: 145px; }
+QPushButton#secondaryActionButton { background: #493126; color: #ffd2b8; border: 1px solid #654331; }
+QPushButton#secondaryActionButton:hover { background: #5a392b; }
+QFrame#sectionPanel { background: #202923; border: 1px solid #364239; border-radius: 14px; }
+QLabel#pageHeaderTitle { color: #edf0e9; font-size: 23px; font-weight: 800; }
+QLabel#pageHeaderSubtitle { color: #a0aa9f; font-size: 12px; }
+QLabel#connectionStatus { color: #a8e1b8; background: #243b2c; border-radius: 10px; padding: 7px 12px; font-weight: 700; }
+QListWidget#profileNavigation { background: #202923; border: 1px solid #364239; border-radius: 14px; padding: 8px; }
+QListWidget#profileNavigation::item { padding: 13px 12px; border-radius: 9px; margin: 3px 0; }
+QListWidget#profileNavigation::item:selected { background: #493126; color: #ffd2b8; font-weight: 700; }
 )";
 
 } // namespace
