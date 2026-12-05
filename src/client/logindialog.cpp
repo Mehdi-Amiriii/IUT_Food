@@ -62,8 +62,10 @@ void LoginDialog::buildUi()
     m_usernameEdit =
         new QLineEdit(QSettings().value(QStringLiteral("login/last_username")).toString());
     m_usernameEdit->setPlaceholderText(QStringLiteral("نام کاربری"));
+    m_usernameEdit->setAccessibleName(QStringLiteral("نام کاربری"));
     m_passwordEdit = new QLineEdit;
     m_passwordEdit->setPlaceholderText(QStringLiteral("رمز عبور"));
+    m_passwordEdit->setAccessibleName(QStringLiteral("رمز عبور"));
     m_passwordEdit->setEchoMode(QLineEdit::Password);
     form->addRow(QStringLiteral("نام کاربری:"), m_usernameEdit);
     form->addRow(QStringLiteral("رمز عبور:"), m_passwordEdit);
