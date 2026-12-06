@@ -65,7 +65,10 @@ const Palette &darkPalette()
 // One template for both themes; {{token}} is replaced from the palette.
 // Style classes are reachable both as #objectName (code-built windows)
 // and as [uiClass="..."] (Designer forms).
-const char *kTemplate = R"(
+// MSVC caps a single string literal at ~16 KB (C2026), so the template
+// is kept as several literals and joined at runtime.
+const char *const kTemplateParts[] = {
+    R"(
 * { font-family: "Vazirmatn", "Segoe UI", "Segoe UI Symbol", "Noto Sans Symbols"; }
 QWidget {
     background-color: {{bg}};
@@ -77,7 +80,8 @@ QWidget {
 QMainWindow, QDialog { background-color: {{bg}}; }
 QLabel, QCheckBox, QRadioButton { background: transparent; }
 QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }
-
+)",
+    R"(
 /* ---------- buttons ---------- */
 QPushButton {
     background-color: {{primary}};
@@ -145,7 +149,8 @@ QLineEdit#appSearch {
     background: {{surface2}}; border: 1px solid {{border}}; border-radius: 14px; padding: 10px 16px; font-size: 14px;
 }
 QLineEdit#appSearch:focus { background: {{input}}; border: 1px solid {{primary}}; }
-
+)",
+    R"(
 /* ---------- inputs ---------- */
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTextEdit, QPlainTextEdit, QDateTimeEdit {
     background-color: {{input}};
@@ -172,7 +177,8 @@ QCheckBox::indicator:checked { background: {{primary}}; border-color: {{primary}
 QCheckBox::indicator:disabled { background: {{surface2}}; border-color: {{border}}; }
 QRadioButton::indicator { border: 1px solid {{borderStrong}}; border-radius: 9px; background: {{input}}; }
 QRadioButton::indicator:checked { background: {{input}}; border: 5px solid {{primary}}; width: 8px; height: 8px; }
-
+)",
+    R"(
 /* ---------- lists / tables ---------- */
 QListWidget, QTableWidget, QTreeWidget, QTableView, QListView {
     background-color: {{surface}};
@@ -200,7 +206,8 @@ QHeaderView::section {
     font-weight: 700;
 }
 QTableCornerButton::section { background: {{surface2}}; border: none; }
-
+)",
+    R"(
 /* ---------- menus / bars ---------- */
 QMenu { background-color: {{surface}}; color: {{text}}; border: 1px solid {{border}}; border-radius: 12px; padding: 6px; }
 QMenu::item { padding: 8px 26px; border-radius: 6px; }
@@ -229,7 +236,8 @@ QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top right; ri
 QDialogButtonBox { border-top: 1px solid {{border}}; padding-top: 12px; }
 QProgressBar { background: {{surface2}}; border: none; border-radius: 6px; text-align: center; color: {{text}}; min-height: 12px; }
 QProgressBar::chunk { background: {{primary}}; border-radius: 6px; }
-
+)",
+    R"(
 /* ---------- scrollbars / tooltip ---------- */
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
 QScrollBar::handle:vertical { background: {{scroll}}; border-radius: 4px; min-height: 28px; }
@@ -239,7 +247,8 @@ QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
 QScrollBar::handle:horizontal { background: {{scroll}}; border-radius: 4px; min-width: 28px; }
 QToolTip { background: {{tooltipBg}}; color: {{tooltipText}}; border: none; padding: 6px 9px; border-radius: 6px; }
-
+)",
+    R"(
 /* ---------- hero / headers ---------- */
 QFrame#heroPanel, QFrame[uiClass="heroPanel"], QFrame#dashboardHeader, QFrame[uiClass="dashboardHeader"] {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {{hero}}, stop:1 #2f5a40);
@@ -261,7 +270,8 @@ QLabel[uiClass="couponCode"] {
     color: #ffffff; background: rgba(255,255,255,0.14); border: 1px dashed rgba(255,255,255,0.55);
     border-radius: 10px; padding: 6px 14px; font-size: 15px; font-weight: 800;
 }
-
+)",
+    R"(
 /* ---------- typography ---------- */
 QLabel#brandLabel, QLabel[uiClass="brandLabel"] { color: {{primary}}; font-size: 20px; font-weight: 800; }
 QLabel#pageTitle, QLabel[uiClass="pageTitle"], QLabel#pageHeaderTitle, QLabel[uiClass="pageHeaderTitle"] { color: {{text}}; font-size: 23px; font-weight: 800; }
@@ -286,7 +296,8 @@ QLabel[uiClass="totalValue"] { color: {{primary}}; font-size: 20px; font-weight:
 QLabel[uiClass="successText"] { color: {{success}}; font-weight: 700; }
 QLabel[uiClass="dangerText"] { color: {{danger}}; font-weight: 700; }
 QLabel[uiClass="discountValue"] { color: {{success}}; font-weight: 800; }
-
+)",
+    R"(
 /* ---------- cards ---------- */
 QFrame#roleCard, QFrame[uiClass="roleCard"], QFrame#dashboardCard, QFrame[uiClass="dashboardCard"],
 QFrame#sectionPanel, QFrame[uiClass="sectionPanel"], QFrame[uiClass="card"] {
@@ -316,7 +327,8 @@ QFrame[uiClass="divider"] { background: {{border}}; border: none; min-height: 1p
 QFrame[uiClass="receipt"] { background: {{surface}}; border: 1px solid {{border}}; border-radius: 16px; }
 QFrame[uiClass="optionCard"] { background: {{surface}}; border: 1px solid {{border}}; border-radius: 12px; }
 QFrame[uiClass="optionCard"][selected="true"] { background: {{primarySoft}}; border: 1px solid {{primary}}; }
-
+)",
+    R"(
 /* ---------- misc named widgets ---------- */
 QLabel#connectionStatus, QLabel[uiClass="connectionStatus"] {
     color: {{success}}; background: {{successSoft}}; border-radius: 10px; padding: 6px 12px; font-weight: 700;
@@ -330,7 +342,8 @@ QLabel#messageLabel { color: {{primaryText}}; background: {{primarySoft}}; borde
 QLabel#messageLabel[kind="error"] { color: {{danger}}; background: {{dangerSoft}}; }
 QLabel#messageLabel[kind="success"] { color: {{success}}; background: {{successSoft}}; }
 QLabel#walletBalanceLabel { color: {{primary}}; font-size: 26px; font-weight: 800; }
-
+)",
+    R"(
 /* ---------- toast ---------- */
 QLabel#toast {
     background: {{tooltipBg}}; color: {{tooltipText}}; border-radius: 12px; padding: 11px 20px;
@@ -339,11 +352,14 @@ QLabel#toast {
 QLabel#toast[kind="success"] { background: {{success}}; color: #ffffff; }
 QLabel#toast[kind="warning"] { background: {{warning}}; color: #ffffff; }
 QLabel#toast[kind="error"] { background: {{danger}}; color: #ffffff; }
-)";
+)",
+};
 
 QString render(const Palette &palette)
 {
-    QString css = QString::fromUtf8(kTemplate);
+    QString css;
+    for (const char *part : kTemplateParts)
+        css += QString::fromUtf8(part);
     for (auto it = palette.constBegin(); it != palette.constEnd(); ++it)
         css.replace(QStringLiteral("{{%1}}").arg(it.key()), it.value());
     return css;

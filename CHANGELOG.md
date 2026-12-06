@@ -49,6 +49,9 @@ v2.17 redesign had introduced or left behind.
 - **Coupons were applied blind** - the checkout now previews the code with
   the server's read-only `validate_coupon` and shows the discount (or the
   server's reason) before paying; the order transaction still re-validates.
+- **MSVC build** - the shared theme template is split into several string
+  literals (MSVC rejects a single literal over ~16 KB, error C2026), and
+  `SessionManager::revoke` no longer compares a `bool` with `>` (C4804).
 - Hard-coded light-blue selection and text colours in the restaurant list
   delegate and the menu rows that clashed with both themes.
 
