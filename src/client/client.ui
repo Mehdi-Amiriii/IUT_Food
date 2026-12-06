@@ -3,98 +3,23 @@
  <class>Client</class>
  <widget class="QMainWindow" name="Client">
   <property name="geometry"><rect><x>0</x><y>0</y><width>1180</width><height>780</height></rect></property>
-  <property name="minimumSize"><size><width>1000</width><height>680</height></size></property>
+  <property name="minimumSize"><size><width>860</width><height>600</height></size></property>
   <property name="windowTitle"><string>IUT-Food — سفارش غذا</string></property>
   <property name="layoutDirection"><enum>Qt::LayoutDirection::RightToLeft</enum></property>
+  <!-- v2.18: the customer home (app bar, offer banner, category chips and
+       the restaurant grid) is built in Client::buildHome(), because the
+       grid reflows with the window width and the chips come from the
+       cuisines actually present in the database. -->
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="mainLayout">
-    <property name="leftMargin"><number>30</number></property><property name="topMargin"><number>24</number></property><property name="rightMargin"><number>30</number></property><property name="bottomMargin"><number>24</number></property><property name="spacing"><number>20</number></property>
-    <item>
-     <layout class="QHBoxLayout" name="welcomeLayout">
-      <property name="spacing"><number>8</number></property>
-      <item><widget class="QLabel" name="welcomeLabel"><property name="text"><string>سلام! چه چیزی میل دارید؟</string></property><property name="objectName"><string>pageTitle</string></property></widget></item>
-      <item><spacer name="welcomeSpacer"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
-      <item><widget class="QLabel" name="deliveryHint"><property name="text"><string>سفارش آنلاین غذای دانشگاه صنعتی اصفهان</string></property><property name="objectName"><string>pageSubtitle</string></property></widget></item>
-     </layout>
-    </item>
-    <item>
-     <widget class="QFrame" name="customerHero">
-      <property name="minimumSize"><size><width>0</width><height>190</height></size></property>
-      <property name="objectName"><string>dashboardHeader</string></property>
-      <layout class="QHBoxLayout" name="heroLayout">
-       <property name="leftMargin"><number>28</number></property><property name="topMargin"><number>24</number></property><property name="rightMargin"><number>28</number></property><property name="bottomMargin"><number>24</number></property><property name="spacing"><number>20</number></property>
-       <item>
-        <layout class="QVBoxLayout" name="heroTextLayout">
-         <property name="spacing"><number>10</number></property>
-         <item><widget class="QLabel" name="heroEyebrow"><property name="text"><string>امروز چی بخوریم؟</string></property><property name="objectName"><string>heroEyebrow</string></property></widget></item>
-         <item><widget class="QLabel" name="heroTitle"><property name="text"><string>غذای خوب، بدون معطلی.</string></property><property name="objectName"><string>heroTitle</string></property></widget></item>
-         <item><widget class="QLabel" name="heroDescription"><property name="text"><string>رستوران‌های دانشگاه را ببینید، غذای مورد علاقه‌تان را انتخاب کنید و سفارش را تا زمان تحویل دنبال کنید.</string></property><property name="wordWrap"><bool>true</bool></property><property name="objectName"><string>heroDescription</string></property></widget></item>
-         <item><widget class="QPushButton" name="browseAllButton"><property name="text"><string>مشاهده رستوران‌ها  ←</string></property><property name="objectName"><string>heroActionButton</string></property></widget></item>
-        </layout>
-       </item>
-       <item><spacer name="heroSpacer"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>100</width><height>20</height></size></property></spacer></item>
-       <item>
-        <widget class="QFrame" name="heroBadge">
-         <property name="minimumSize"><size><width>180</width><height>112</height></size></property>
-         <property name="maximumSize"><size><width>220</width><height>150</height></size></property>
-         <property name="objectName"><string>heroBadge</string></property>
-         <layout class="QVBoxLayout" name="heroBadgeLayout">
-          <item><widget class="QLabel" name="heroBadgeIcon"><property name="text"><string>✦</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property><property name="objectName"><string>heroBadgeIcon</string></property></widget></item>
-          <item><widget class="QLabel" name="heroBadgeText"><property name="text"><string>انتخاب آسان</string></property><property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property><property name="objectName"><string>heroBadgeText</string></property></widget></item>
-         </layout>
-        </widget>
-       </item>
-      </layout>
-     </widget>
-    </item>
-    <item>
-     <layout class="QHBoxLayout" name="searchHeaderLayout">
-      <property name="spacing"><number>10</number></property>
-      <item><widget class="QLineEdit" name="searchLineEdit"><property name="minimumSize"><size><width>240</width><height>48</height></size></property><property name="placeholderText"><string>جست‌وجوی نام غذا یا رستوران…</string></property></widget></item>
-      <item><widget class="QLabel" name="locationLabel"><property name="text"><string>منطقه:</string></property></widget></item>
-      <item><widget class="QComboBox" name="locationFilterCombo"><property name="minimumSize"><size><width>120</width><height>44</height></size></property><item><property name="text"><string>همه</string></property></item><item><property name="text"><string>منطقه یک</string></property></item><item><property name="text"><string>منطقه 2</string></property></item></widget></item>
-      <item><widget class="QLabel" name="typeLabel"><property name="text"><string>نوع غذا:</string></property></widget></item>
-      <item><widget class="QComboBox" name="typeFilterCombo"><property name="minimumSize"><size><width>130</width><height>44</height></size></property><item><property name="text"><string>همه</string></property></item><item><property name="text"><string>فست فود</string></property></item><item><property name="text"><string>ایرانی</string></property></item><item><property name="text"><string>ساندویچ</string></property></item></widget></item>
-      <item><widget class="QPushButton" name="showRestaurantsButton"><property name="minimumSize"><size><width>150</width><height>46</height></size></property><property name="text"><string>جست‌وجو و نمایش</string></property><property name="objectName"><string>primaryActionButton</string></property></widget></item>
-     </layout>
-    </item>
-    <item><widget class="QLabel" name="categoryTitle"><property name="text"><string>دسته‌بندی‌های محبوب</string></property><property name="objectName"><string>sectionTitle</string></property></widget></item>
-    <item>
-     <layout class="QHBoxLayout" name="categoryLayout">
-      <property name="spacing"><number>12</number></property>
-      <item><widget class="QPushButton" name="categoryAllButton"><property name="text"><string>همه غذاها</string></property><property name="objectName"><string>categoryChip</string></property></widget></item>
-      <item><widget class="QPushButton" name="categoryIranianButton"><property name="text"><string>غذای ایرانی</string></property><property name="objectName"><string>categoryChip</string></property></widget></item>
-      <item><widget class="QPushButton" name="categoryFastFoodButton"><property name="text"><string>فست‌فود</string></property><property name="objectName"><string>categoryChip</string></property></widget></item>
-      <item><widget class="QPushButton" name="categorySandwichButton"><property name="text"><string>ساندویچ</string></property><property name="objectName"><string>categoryChip</string></property></widget></item>
-      <item><spacer name="categorySpacer"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
-     </layout>
-    </item>
-    <item>
-     <layout class="QHBoxLayout" name="infoCardsLayout">
-      <property name="spacing"><number>14</number></property>
-      <item><widget class="QFrame" name="quickCardRestaurants"><property name="minimumSize"><size><width>0</width><height>105</height></size></property><property name="objectName"><string>dashboardCard</string></property><layout class="QVBoxLayout" name="quickRestaurantsLayout"><item><widget class="QLabel" name="quickRestaurantsValue"><property name="text"><string>رستوران‌های متنوع</string></property><property name="objectName"><string>cardTitle</string></property></widget></item><item><widget class="QLabel" name="quickRestaurantsCaption"><property name="text"><string>منوها و قیمت‌ها را مقایسه کنید.</string></property><property name="objectName"><string>mutedLabel</string></property></widget></item></layout></widget></item>
-      <item><widget class="QFrame" name="quickCardTracking"><property name="minimumSize"><size><width>0</width><height>105</height></size></property><property name="objectName"><string>dashboardCard</string></property><layout class="QVBoxLayout" name="quickTrackingLayout"><item><widget class="QLabel" name="quickTrackingValue"><property name="text"><string>پیگیری سفارش</string></property><property name="objectName"><string>cardTitle</string></property></widget></item><item><widget class="QLabel" name="quickTrackingCaption"><property name="text"><string>از ثبت تا تحویل، وضعیت سفارش را ببینید.</string></property><property name="objectName"><string>mutedLabel</string></property></widget></item></layout></widget></item>
-      <item><widget class="QFrame" name="quickCardWallet"><property name="minimumSize"><size><width>0</width><height>105</height></size></property><property name="objectName"><string>dashboardCard</string></property><layout class="QVBoxLayout" name="quickWalletLayout"><item><widget class="QLabel" name="quickWalletValue"><property name="text"><string>پرداخت آسان</string></property><property name="objectName"><string>cardTitle</string></property></widget></item><item><widget class="QLabel" name="quickWalletCaption"><property name="text"><string>پرداخت نقدی یا از موجودی کیف پول.</string></property><property name="objectName"><string>mutedLabel</string></property></widget></item></layout></widget></item>
-     </layout>
-    </item>
-    <item>
-     <layout class="QHBoxLayout" name="bottomActionsLayout">
-      <item><widget class="QLabel" name="recentOrdersHint"><property name="text"><string>سفارش‌های قبلی و موجودی کیف پول را از پروفایل مدیریت کنید.</string></property><property name="objectName"><string>mutedLabel</string></property></widget></item>
-      <item><spacer name="bottomActionsSpacer"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
-      <item><widget class="QPushButton" name="recentOrdersButton"><property name="text"><string>تاریخچه سفارش‌ها و کیف پول</string></property><property name="objectName"><string>secondaryActionButton</string></property></widget></item>
-     </layout>
-    </item>
+    <property name="leftMargin"><number>0</number></property>
+    <property name="topMargin"><number>0</number></property>
+    <property name="rightMargin"><number>0</number></property>
+    <property name="bottomMargin"><number>0</number></property>
+    <property name="spacing"><number>0</number></property>
    </layout>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
-  <widget class="QToolBar" name="toolBar">
-   <property name="windowTitle"><string>ابزارهای کاربر</string></property>
-   <attribute name="toolBarArea"><enum>TopToolBarArea</enum></attribute>
-   <attribute name="toolBarBreak"><bool>false</bool></attribute>
-   <addaction name="actionProfile"/><addaction name="separator"/><addaction name="actionCart"/>
-  </widget>
-  <action name="actionProfile"><property name="icon"><iconset><normaloff>:/icons/user.webp</normaloff>:/icons/user.webp</iconset></property><property name="text"><string>پروفایل کاربری</string></property><property name="menuRole"><enum>QAction::MenuRole::NoRole</enum></property></action>
-  <action name="actionCart"><property name="icon"><iconset><normaloff>:/icons/shopping-cart.webp</normaloff>:/icons/shopping-cart.webp</iconset></property><property name="text"><string>سبد خرید</string></property><property name="toolTip"><string>مشاهده سبد خرید و پرداخت</string></property><property name="menuRole"><enum>QAction::MenuRole::NoRole</enum></property></action>
  </widget>
  <resources/>
  <connections/>

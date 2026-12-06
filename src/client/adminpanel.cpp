@@ -1,3 +1,4 @@
+#include "uiicons.h"
 #include "adminpanel.h"
 
 #include "csvwriter.h"
@@ -155,7 +156,20 @@ void AdminPanel::setupUI()
         table->horizontalHeader()->setMinimumHeight(38);
         table->setWordWrap(false);
         table->setSelectionBehavior(QAbstractItemView::SelectRows);
+        // v2.18: fill the available width (the tables used to hug the
+        // right edge and leave most of the panel empty).
+        table->horizontalHeader()->setStretchLastSection(true);
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     }
+
+    // Destructive moderation actions read as such; routine ones are quiet.
+    for (QPushButton *button : {btnBlock, btnDelete, btnDisapprove})
+        UiIcons::setStyleClass(button, QStringLiteral("danger"));
+    for (QPushButton *button : {btnUnblock, btnRefreshUsers, btnRefreshOrders, btnRefreshCoupons,
+                                btnExportOrders, btnExportCsv})
+        UiIcons::setStyleClass(button, QStringLiteral("secondary"));
+    for (QPushButton *button : findChildren<QPushButton *>())
+        button->setCursor(Qt::PointingHandCursor);
 
     // The panel intentionally carries no hard-coded stylesheet any more:
     // it follows the global light/dark ThemeManager styles.

@@ -12,6 +12,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QStyle>
 #include <QVBoxLayout>
 
 LoginDialog::LoginDialog(Mode mode, QWidget *parent)
@@ -23,9 +24,20 @@ LoginDialog::LoginDialog(Mode mode, QWidget *parent)
     setWindowTitle(mode == Mode::Customer     ? QStringLiteral("ورود مشتری")
                    : mode == Mode::Restaurant ? QStringLiteral("ورود رستوران")
                                               : QStringLiteral("ورود مدیر سیستم"));
-    setMinimumWidth(460);
-    setMinimumHeight(mode == Mode::Restaurant ? 650 : 430);
-    resize(500, mode == Mode::Restaurant ? 700 : 470);
+    // v2.18: let the layout decide the height.  The old fixed 430/470 px
+    // was shorter than the content, so Qt squeezed the server fields of
+    // the connection box into unreadable 6-px slivers.
+    setMinimumWidth(480);
+    layout()->setSizeConstraint(QLayout::SetMinimumSize);
+    adjustSize();
+}
+
+void LoginDialog::showMessage(const QString &text, const char *kind)
+{
+    m_messageLabel->setText(text);
+    m_messageLabel->setProperty("kind", QString::fromLatin1(kind));
+    m_messageLabel->style()->unpolish(m_messageLabel);
+    m_messageLabel->style()->polish(m_messageLabel);
 }
 
 void LoginDialog::buildUi()
@@ -63,13 +75,24 @@ void LoginDialog::buildUi()
         new QLineEdit(QSettings().value(QStringLiteral("login/last_username")).toString());
     m_usernameEdit->setPlaceholderText(QStringLiteral("نام کاربری"));
     m_usernameEdit->setAccessibleName(QStringLiteral("نام کاربری"));
+    m_usernameEdit->setMinimumWidth(300); // keeps the dialog comfortably wide
     m_passwordEdit = new QLineEdit;
     m_passwordEdit->setPlaceholderText(QStringLiteral("رمز عبور"));
     m_passwordEdit->setAccessibleName(QStringLiteral("رمز عبور"));
     m_passwordEdit->setEchoMode(QLineEdit::Password);
     form->addRow(QStringLiteral("نام کاربری:"), m_usernameEdit);
     form->addRow(QStringLiteral("رمز عبور:"), m_passwordEdit);
+    auto *showPassword = new QCheckBox(QStringLiteral("نمایش رمز عبور"));
+    showPassword->setCursor(Qt::PointingHandCursor);
+    connect(showPassword, &QCheckBox::toggled, this, [this](bool on) {
+        m_passwordEdit->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
+    });
+    form->addRow(QString(), showPassword);
     layout->addLayout(form);
+    // Enter in either field signs in.
+    connect(m_usernameEdit, &QLineEdit::returnPressed, m_passwordEdit,
+            qOverload<>(&QWidget::setFocus));
+    connect(m_passwordEdit, &QLineEdit::returnPressed, this, &LoginDialog::onLoginClicked);
 
     // Extra fields only used when creating a new restaurant account.
     auto *restaurantBox =
@@ -125,6 +148,41 @@ void LoginDialog::buildUi()
     tlsRow->addWidget(m_tlsTrustCheck);
     tlsRow->addStretch(1);
     connForm->addRow(QString(), tlsRow);
+
+    // v2.18: the connection settings are an "advanced" panel - folded by
+    // default behind a one-line summary, like the server field of most
+    // desktop clients; a first-time user only sees username + password.
+    auto *connToggle = new QPushButton(this);
+    connToggle->setProperty("uiClass", QStringLiteral("link"));
+    connToggle->setCursor(Qt::PointingHandCursor);
+    connToggle->setCheckable(true);
+    const auto updateToggle = [this, connToggle]() {
+        connToggle->setText(
+            QStringLiteral("%1 — سرور %2:%3%4")
+                .arg(connToggle->isChecked() ? QStringLiteral("بستن تنظیمات اتصال")
+                                             : QStringLiteral("تنظیمات اتصال"),
+                     m_hostEdit->text().trimmed(), m_portEdit->text().trimmed(),
+                     m_tlsCheck->isChecked() ? QStringLiteral(" (TLS)") : QString()));
+    };
+    connect(connToggle, &QPushButton::toggled, this, [this, connBox, updateToggle](bool open) {
+        connBox->setVisible(open);
+        updateToggle();
+        adjustSize();
+    });
+    connect(m_hostEdit, &QLineEdit::textChanged, this, updateToggle);
+    connect(m_portEdit, &QLineEdit::textChanged, this, updateToggle);
+    connect(m_tlsCheck, &QCheckBox::toggled, this, updateToggle);
+    connBox->setVisible(false);
+    updateToggle();
+#ifdef Q_OS_ANDROID
+    // The Android E2E drive (and phone users) reach the TLS switch
+    // directly - keep the panel unfolded there.
+    connToggle->setChecked(true);
+#endif
+    auto *toggleRow = new QHBoxLayout;
+    toggleRow->addWidget(connToggle);
+    toggleRow->addStretch(1);
+    layout->addLayout(toggleRow);
     layout->addWidget(connBox);
 
     m_messageLabel = new QLabel;
@@ -134,11 +192,15 @@ void LoginDialog::buildUi()
 
     auto *buttons = new QHBoxLayout;
     m_loginButton = new QPushButton(QStringLiteral("ورود"));
-    m_loginButton->setObjectName("primaryButton");
     m_loginButton->setDefault(true);
+    m_loginButton->setMinimumHeight(44);
+    m_loginButton->setCursor(Qt::PointingHandCursor);
     m_registerButton =
         new QPushButton(m_mode == Mode::Customer ? QStringLiteral("ایجاد حساب کاربری")
                                                  : QStringLiteral("ثبت رستوران"));
+    m_registerButton->setProperty("uiClass", QStringLiteral("secondary"));
+    m_registerButton->setMinimumHeight(44);
+    m_registerButton->setCursor(Qt::PointingHandCursor);
     buttons->addWidget(m_loginButton, 1);
     buttons->addWidget(m_registerButton, 1);
     layout->addLayout(buttons);
@@ -160,23 +222,27 @@ void LoginDialog::onLoginClicked()
     const QString username = m_usernameEdit->text().trimmed();
     const QString password = m_passwordEdit->text();
     if (username.isEmpty() || password.isEmpty()) {
-        m_messageLabel->setText(QStringLiteral("نام کاربری و رمز عبور را وارد کنید."));
+        showMessage(QStringLiteral("نام کاربری و رمز عبور را وارد کنید."), "error");
         return;
     }
 
     QString role;
     int userId = -1;
     if (!m_db->loginUser(username, password, role, userId)) {
-        m_messageLabel->setText(QStringLiteral(
-            "ورود ناموفق بود؛ اطلاعات را بررسی کنید "
-            "(یا اگر رستوران تازه ثبت کرده‌اید، منتظر تأیید مدیر بمانید)."));
+        showMessage(
+            QStringLiteral(
+                "ورود ناموفق بود؛ اطلاعات را بررسی کنید "
+                "(یا اگر رستوران تازه ثبت کرده‌اید، منتظر تأیید مدیر بمانید)."),
+            "error");
+        m_passwordEdit->selectAll();
+        m_passwordEdit->setFocus();
         return;
     }
     const QString expectedRole = m_mode == Mode::Customer     ? QStringLiteral("customer")
                                  : m_mode == Mode::Restaurant ? QStringLiteral("restaurant")
                                                               : QStringLiteral("admin");
     if (role != expectedRole) {
-        m_messageLabel->setText(QStringLiteral("این حساب برای این بخش نیست."));
+        showMessage(QStringLiteral("این حساب برای این بخش نیست."), "error");
         return;
     }
 
@@ -207,11 +273,11 @@ void LoginDialog::onRegisterClicked()
     const QString username = m_usernameEdit->text().trimmed();
     const QString password = m_passwordEdit->text();
     if (username.isEmpty() || password.isEmpty()) {
-        m_messageLabel->setText(QStringLiteral("نام کاربری و رمز عبور را وارد کنید."));
+        showMessage(QStringLiteral("نام کاربری و رمز عبور را وارد کنید."), "error");
         return;
     }
     if (password.size() < 4) {
-        m_messageLabel->setText(QStringLiteral("رمز عبور باید حداقل ۴ کاراکتر باشد."));
+        showMessage(QStringLiteral("رمز عبور باید حداقل ۴ کاراکتر باشد."), "error");
         return;
     }
 
@@ -222,7 +288,7 @@ void LoginDialog::onRegisterClicked()
                                     QString());
     } else if (m_mode == Mode::Restaurant) {
         if (m_nameEdit->text().trimmed().isEmpty()) {
-            m_messageLabel->setText(QStringLiteral("نام رستوران را وارد کنید."));
+            showMessage(QStringLiteral("نام رستوران را وارد کنید."), "error");
             return;
         }
         ok = m_db->registerRestaurant(username, password, m_nameEdit->text().trimmed(),
@@ -231,13 +297,14 @@ void LoginDialog::onRegisterClicked()
     }
 
     if (!ok) {
-        m_messageLabel->setText(QStringLiteral("این نام کاربری قبلاً استفاده شده است."));
+        showMessage(QStringLiteral("این نام کاربری قبلاً استفاده شده است."), "error");
         return;
     }
 
-    m_messageLabel->setText(
+    showMessage(
         m_mode == Mode::Customer
             ? QStringLiteral("حساب ساخته شد؛ حالا وارد شوید.")
             : QStringLiteral(
-                  "رستوران ثبت شد؛ پس از تأیید مدیر سیستم می‌توانید وارد شوید."));
+                  "رستوران ثبت شد؛ پس از تأیید مدیر سیستم می‌توانید وارد شوید."),
+        "success");
 }

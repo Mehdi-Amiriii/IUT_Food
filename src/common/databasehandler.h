@@ -158,6 +158,9 @@ public:
     // ----- reviews ----------------------------------------------------------
     bool submitReview(int orderId, int restaurantId, int customerId, int rating,
                       const QString &comment);
+    //! v2.18: average rating and review count per restaurant id - the
+    //! "★ 4.5 (12)" line on the customer's restaurant cards.
+    QHash<int, QPair<double, int>> restaurantRatings();
     QSqlQuery getReviews();
 
 private:

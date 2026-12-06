@@ -4,6 +4,7 @@
 #include "notificationsound.h"
 #include "orderstatus.h"
 #include "restaurant.h"
+#include "uiformat.h"
 
 #include <QAction>
 #include <QComboBox>
@@ -65,10 +66,10 @@ RestaurantWindow::RestaurantWindow(Restaurant *restaurant, QWidget *parent)
         refreshOrdersFromServer();
         NotificationSound::play(NotificationSound::Kind::NewOrder);
         statusBar()->showMessage(
-            QStringLiteral("سفارش جدید #%1 از %2 — %3 تومان")
-                .arg(data.value(QLatin1String("order_id")).toInt())
-                .arg(data.value(QLatin1String("customer")).toString())
-                .arg(QString::number(data.value(QLatin1String("total_price")).toDouble(), 'f', 0)),
+            QStringLiteral("سفارش جدید #%1 از %2 — %3")
+                .arg(UiFormat::persianNumber(data.value(QLatin1String("order_id")).toInt()),
+                     data.value(QLatin1String("customer")).toString(),
+                     UiFormat::price(data.value(QLatin1String("total_price")).toDouble())),
             8000);
     });
 
@@ -348,7 +349,7 @@ void RestaurantWindow::updateMenuView()
         m_menuTable->insertRow(row);
         m_menuTable->setItem(row, 0, new QTableWidgetItem(QString::number(food.id)));
         m_menuTable->setItem(row, 1, new QTableWidgetItem(food.name));
-        m_menuTable->setItem(row, 2, new QTableWidgetItem(QString::number(food.price)));
+        m_menuTable->setItem(row, 2, new QTableWidgetItem(UiFormat::groupedNumber(food.price)));
         m_menuTable->setItem(row, 3, new QTableWidgetItem(food.description));
     }
 }
@@ -420,10 +421,9 @@ void RestaurantWindow::updateOrdersView()
             auto *statusItem = new QTableWidgetItem(OrderStatus::toPersian(status));
             statusItem->setData(Qt::UserRole, status);
             m_ordersTable->setItem(row, 2, statusItem);
-            m_ordersTable->setItem(
-                row, 3,
-                new QTableWidgetItem(
-                    QString::number(order.value(QLatin1String("total_price")).toDouble(), 'f', 0)));
+            m_ordersTable->setItem(row, 3,
+                                   new QTableWidgetItem(UiFormat::groupedNumber(
+                                       order.value(QLatin1String("total_price")).toDouble())));
             const QString createdAt = order.value(QLatin1String("created_at")).toString();
             const QDateTime created =
                 QDateTime::fromString(createdAt, QStringLiteral("yyyy-MM-dd hh:mm:ss"));
@@ -456,7 +456,8 @@ void RestaurantWindow::updateOrdersView()
         auto *statusItem = new QTableWidgetItem(OrderStatus::toPersian(order.status));
         statusItem->setData(Qt::UserRole, order.status);
         m_ordersTable->setItem(row, 2, statusItem);
-        m_ordersTable->setItem(row, 3, new QTableWidgetItem(QString::number(order.totalPrice)));
+        m_ordersTable->setItem(row, 3,
+                               new QTableWidgetItem(UiFormat::groupedNumber(order.totalPrice)));
         m_ordersTable->setItem(
             row, 4,
             new QTableWidgetItem(order.createdAt.toString(QStringLiteral("yyyy-MM-dd hh:mm"))));

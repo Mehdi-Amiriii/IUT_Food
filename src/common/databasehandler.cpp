@@ -1166,6 +1166,18 @@ bool DataBaseHandler::submitReview(int orderId, int restaurantId, int customerId
     return m_db.commit();
 }
 
+QHash<int, QPair<double, int>> DataBaseHandler::restaurantRatings()
+{
+    QHash<int, QPair<double, int>> ratings;
+    QSqlQuery q(m_db);
+    if (!q.exec(QStringLiteral("SELECT restaurant_id, AVG(rating), COUNT(*) FROM reviews "
+                               "GROUP BY restaurant_id")))
+        return ratings;
+    while (q.next())
+        ratings.insert(q.value(0).toInt(), qMakePair(q.value(1).toDouble(), q.value(2).toInt()));
+    return ratings;
+}
+
 QSqlQuery DataBaseHandler::getReviews()
 {
     QSqlQuery q(m_db);

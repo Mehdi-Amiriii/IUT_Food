@@ -1,4 +1,5 @@
 #include "profilepanel.h"
+#include "uiformat.h"
 #include "databasehandler.h"
 #include "networkmanager.h"
 #include "orderstatus.h"
@@ -65,9 +66,11 @@ void ProfilePanel::refreshHistory()
         const QString payment = query.value(QStringLiteral("payment_method")).toString();
         const double discount = query.value(QStringLiteral("discount")).toDouble();
 
-        QString displayText = QStringLiteral("سفارش #%1 — %2 — وضعیت: %3")
-                                  .arg(orderId)
-                                  .arg(restaurant, OrderStatus::toPersian(status));
+        QString displayText =
+            QStringLiteral("سفارش #%1 — %2 — %3 — وضعیت: %4")
+                .arg(UiFormat::persianNumber(orderId), restaurant,
+                     UiFormat::price(query.value(QStringLiteral("total_price")).toDouble()),
+                     OrderStatus::toPersian(status));
         const QString scheduledFor = query.value(QStringLiteral("scheduled_for")).toString();
         if (!scheduledFor.isEmpty()) {
             const QDateTime pickup = QDateTime::fromString(scheduledFor, Qt::ISODate);
@@ -77,8 +80,7 @@ void ProfilePanel::refreshHistory()
                                           : scheduledFor);
         }
         if (discount > 0)
-            displayText +=
-                QStringLiteral(" — تخفیف: %1 تومان").arg(QString::number(discount, 'f', 0));
+            displayText += QStringLiteral(" — تخفیف: %1").arg(UiFormat::price(discount));
         if (payment == QLatin1String("wallet"))
             displayText += QStringLiteral(" — کیف پول");
         auto *item = new QListWidgetItem(displayText, m_historyList);
@@ -104,9 +106,7 @@ void ProfilePanel::refreshWallet()
         return;
     }
     if (m_walletBalanceLabel)
-        m_walletBalanceLabel->setText(
-            QStringLiteral("%1 تومان")
-                .arg(QString::number(m_dbHandler->getWalletBalance(m_userId), 'f', 0)));
+        m_walletBalanceLabel->setText(UiFormat::price(m_dbHandler->getWalletBalance(m_userId)));
     if (m_walletTxList) {
         m_walletTxList->clear();
         QSqlQuery tx = m_dbHandler->getWalletTransactions(m_userId);
@@ -116,12 +116,10 @@ void ProfilePanel::refreshWallet()
             const int orderId = tx.value(QStringLiteral("order_id")).toInt();
             QString text;
             if (kind == QLatin1String("topup"))
-                text =
-                    QStringLiteral("شارژ کیف پول — %1 تومان").arg(QString::number(amount, 'f', 0));
+                text = QStringLiteral("شارژ کیف پول — %1").arg(UiFormat::price(amount));
             else
-                text = QStringLiteral("پرداخت سفارش #%1 — %2 تومان")
-                           .arg(orderId)
-                           .arg(QString::number(amount, 'f', 0));
+                text = QStringLiteral("پرداخت سفارش #%1 — %2")
+                           .arg(UiFormat::persianNumber(orderId), UiFormat::price(amount));
             text += QStringLiteral("  (%1)").arg(tx.value(QStringLiteral("created_at")).toString());
             m_walletTxList->addItem(text);
         }
@@ -145,17 +143,17 @@ void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
             m_remoteOrders.insert(orderId, order);
 
             QString displayText =
-                QStringLiteral("سفارش #%1 — %2 — وضعیت: %3")
-                    .arg(orderId)
-                    .arg(order.value(QLatin1String("restaurant_name")).toString(),
+                QStringLiteral("سفارش #%1 — %2 — %3 — وضعیت: %4")
+                    .arg(UiFormat::persianNumber(orderId),
+                         order.value(QLatin1String("restaurant_name")).toString(),
+                         UiFormat::price(order.value(QLatin1String("total_price")).toDouble()),
                          OrderStatus::toPersian(order.value(QLatin1String("status")).toString()));
             const QString scheduledFor = order.value(QLatin1String("scheduled_for")).toString();
             if (!scheduledFor.isEmpty())
                 displayText += QStringLiteral(" — تحویل رزروشده: %1").arg(scheduledFor);
             const double discount = order.value(QLatin1String("discount")).toDouble();
             if (discount > 0.0)
-                displayText +=
-                    QStringLiteral(" — تخفیف: %1 تومان").arg(QString::number(discount, 'f', 0));
+                displayText += QStringLiteral(" — تخفیف: %1").arg(UiFormat::price(discount));
             if (order.value(QLatin1String("payment_method")).toString() == QLatin1String("wallet"))
                 displayText += QStringLiteral(" — کیف پول");
             auto *item = new QListWidgetItem(displayText, m_historyList);
@@ -169,8 +167,7 @@ void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
 
     if (command == QLatin1String("get_wallet_balance") && m_walletBalanceLabel) {
         m_walletBalanceLabel->setText(
-            QStringLiteral("%1 تومان")
-                .arg(QString::number(response.value(QLatin1String("balance")).toDouble(), 'f', 0)));
+            UiFormat::price(response.value(QLatin1String("balance")).toDouble()));
         return;
     }
 
@@ -185,10 +182,9 @@ void ProfilePanel::onServerJsonReceived(const QJsonObject &response)
             const QString kind = tx.value(QLatin1String("kind")).toString();
             QString text =
                 (kind == QLatin1String("topup"))
-                    ? QStringLiteral("شارژ کیف پول — %1 تومان").arg(QString::number(amount, 'f', 0))
-                    : QStringLiteral("پرداخت سفارش #%1 — %2 تومان")
-                          .arg(orderId)
-                          .arg(QString::number(amount, 'f', 0));
+                    ? QStringLiteral("شارژ کیف پول — %1").arg(UiFormat::price(amount))
+                    : QStringLiteral("پرداخت سفارش #%1 — %2")
+                          .arg(UiFormat::persianNumber(orderId), UiFormat::price(amount));
             text += QStringLiteral(" (%1)").arg(tx.value(QLatin1String("created_at")).toString());
             m_walletTxList->addItem(text);
         }
@@ -393,7 +389,7 @@ QWidget *ProfilePanel::createWalletPage()
 
     auto *balanceBox = new QGroupBox(QStringLiteral("موجودی کیف پول"), page);
     auto *balanceLayout = new QVBoxLayout(balanceBox);
-    m_walletBalanceLabel = new QLabel(QStringLiteral("0 تومان"), balanceBox);
+    m_walletBalanceLabel = new QLabel(UiFormat::price(0), balanceBox);
     m_walletBalanceLabel->setObjectName(QStringLiteral("walletBalanceLabel"));
     m_walletBalanceLabel->setAlignment(Qt::AlignCenter);
     m_walletBalanceLabel->setStyleSheet(QStringLiteral("font-size: 22px; font-weight: bold;"));
@@ -631,9 +627,8 @@ void ProfilePanel::loadOrderDetails(int orderId)
                               ? QStringLiteral("پرداخت: کیف پول")
                               : QStringLiteral("پرداخت: نقدی");
     if (discount > 0)
-        paymentText += QStringLiteral(" — تخفیف (%1): %2 تومان")
-                           .arg(couponCode)
-                           .arg(QString::number(discount, 'f', 0));
+        paymentText +=
+            QStringLiteral(" — تخفیف (%1): %2").arg(couponCode, UiFormat::price(discount));
     paymentLabel->setText(paymentText);
 
     // Single pass over the items (the old build had a nested duplicate
@@ -646,8 +641,9 @@ void ProfilePanel::loadOrderDetails(int orderId)
             const QString name = item.value(QLatin1String("food_name")).toString();
             const int quantity = item.value(QLatin1String("quantity")).toInt();
             const double price = item.value(QLatin1String("price_per_item")).toDouble();
-            itemsList->addItem(
-                QStringLiteral("%1 ×%2 — %3 تومان").arg(name).arg(quantity).arg(price * quantity));
+            itemsList->addItem(QStringLiteral("%1 × %2 — %3")
+                                   .arg(name, UiFormat::persianNumber(quantity),
+                                        UiFormat::price(price * quantity)));
         }
     } else {
         QSqlQuery itemsQuery = m_dbHandler->getOrderItems(orderId);
@@ -655,8 +651,9 @@ void ProfilePanel::loadOrderDetails(int orderId)
             const QString name = itemsQuery.value(QStringLiteral("food_name")).toString();
             const int quantity = itemsQuery.value(QStringLiteral("quantity")).toInt();
             const double price = itemsQuery.value(QStringLiteral("price_per_item")).toDouble();
-            itemsList->addItem(
-                QStringLiteral("%1 ×%2 — %3 تومان").arg(name).arg(quantity).arg(price * quantity));
+            itemsList->addItem(QStringLiteral("%1 × %2 — %3")
+                                   .arg(name, UiFormat::persianNumber(quantity),
+                                        UiFormat::price(price * quantity)));
         }
     }
 
