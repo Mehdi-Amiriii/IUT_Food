@@ -21,8 +21,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     // Connect explicitly: Android's Qt accessibility bridge exposes the
     // button, but relying on auto-connectSlotsByName did not dispatch its
     // clicked signal consistently in the emulator.
-    connect(ui->adminButton, &QPushButton::clicked, this,
-            &MainWindow::showAdminLoginDialog);
+    connect(ui->adminButton, &QPushButton::clicked, this, &MainWindow::showAdminLoginDialog);
     // v2.8: the launcher titles itself like a product, not a debug window.
     setWindowTitle(QStringLiteral("IUT-Food %1 — سامانه سفارش غذای دانشگاه صنعتی اصفهان")
                        .arg(QString::fromLatin1(IUT_FOOD_VERSION)));
