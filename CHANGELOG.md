@@ -52,6 +52,12 @@ v2.17 redesign had introduced or left behind.
 - **MSVC build** - the shared theme template is split into several string
   literals (MSVC rejects a single literal over ~16 KB, error C2026), and
   `SessionManager::revoke` no longer compares a `bool` with `>` (C4804).
+- **Android E2E**: the login dialog's connection-settings fold button was a
+  *checkable* button kept checked on Android; the E2E asserts that no
+  checkable control stays checked after TLS is switched off, so it failed.
+  Android now shows the panel without any fold button, and the desktop
+  fold button is a plain (non-checkable) button.  Enter no longer fires the
+  login twice (an extra `returnPressed` hook duplicated the default button).
 - Hard-coded light-blue selection and text colours in the restaurant list
   delegate and the menu rows that clashed with both themes.
 

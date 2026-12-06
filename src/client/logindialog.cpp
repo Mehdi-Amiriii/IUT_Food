@@ -82,17 +82,15 @@ void LoginDialog::buildUi()
     m_passwordEdit->setEchoMode(QLineEdit::Password);
     form->addRow(QStringLiteral("نام کاربری:"), m_usernameEdit);
     form->addRow(QStringLiteral("رمز عبور:"), m_passwordEdit);
-    auto *showPassword = new QCheckBox(QStringLiteral("نمایش رمز عبور"));
+    auto *showPassword = new QCheckBox(QStringLiteral("نمایش رمز"));
     showPassword->setCursor(Qt::PointingHandCursor);
     connect(showPassword, &QCheckBox::toggled, this, [this](bool on) {
         m_passwordEdit->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
     });
     form->addRow(QString(), showPassword);
     layout->addLayout(form);
-    // Enter in either field signs in.
-    connect(m_usernameEdit, &QLineEdit::returnPressed, m_passwordEdit,
-            qOverload<>(&QWidget::setFocus));
-    connect(m_passwordEdit, &QLineEdit::returnPressed, this, &LoginDialog::onLoginClicked);
+    // Enter signs in through the default button (m_loginButton) - no extra
+    // returnPressed hook, which would fire the login a second time.
 
     // Extra fields only used when creating a new restaurant account.
     auto *restaurantBox =
@@ -149,23 +147,30 @@ void LoginDialog::buildUi()
     tlsRow->addStretch(1);
     connForm->addRow(QString(), tlsRow);
 
+#ifdef Q_OS_ANDROID
+    // Phones (and the Android E2E drive, which TAB-walks to the TLS switch
+    // and asserts that no checkable control is left checked) get the
+    // connection panel unfolded and no fold button at all.
+    layout->addWidget(connBox);
+#else
     // v2.18: the connection settings are an "advanced" panel - folded by
     // default behind a one-line summary, like the server field of most
     // desktop clients; a first-time user only sees username + password.
+    // Deliberately NOT a checkable button: accessibility tools report a
+    // checkable control's state, and the panel state is not a setting.
     auto *connToggle = new QPushButton(this);
     connToggle->setProperty("uiClass", QStringLiteral("link"));
     connToggle->setCursor(Qt::PointingHandCursor);
-    connToggle->setCheckable(true);
-    const auto updateToggle = [this, connToggle]() {
+    const auto updateToggle = [this, connToggle, connBox]() {
         connToggle->setText(
             QStringLiteral("%1 — سرور %2:%3%4")
-                .arg(connToggle->isChecked() ? QStringLiteral("بستن تنظیمات اتصال")
-                                             : QStringLiteral("تنظیمات اتصال"),
+                .arg(connBox->isVisibleTo(this) ? QStringLiteral("بستن تنظیمات اتصال")
+                                                : QStringLiteral("تنظیمات اتصال"),
                      m_hostEdit->text().trimmed(), m_portEdit->text().trimmed(),
                      m_tlsCheck->isChecked() ? QStringLiteral(" (TLS)") : QString()));
     };
-    connect(connToggle, &QPushButton::toggled, this, [this, connBox, updateToggle](bool open) {
-        connBox->setVisible(open);
+    connect(connToggle, &QPushButton::clicked, this, [this, connBox, updateToggle]() {
+        connBox->setVisible(!connBox->isVisibleTo(this));
         updateToggle();
         adjustSize();
     });
@@ -174,16 +179,12 @@ void LoginDialog::buildUi()
     connect(m_tlsCheck, &QCheckBox::toggled, this, updateToggle);
     connBox->setVisible(false);
     updateToggle();
-#ifdef Q_OS_ANDROID
-    // The Android E2E drive (and phone users) reach the TLS switch
-    // directly - keep the panel unfolded there.
-    connToggle->setChecked(true);
-#endif
     auto *toggleRow = new QHBoxLayout;
     toggleRow->addWidget(connToggle);
     toggleRow->addStretch(1);
     layout->addLayout(toggleRow);
     layout->addWidget(connBox);
+#endif
 
     m_messageLabel = new QLabel;
     m_messageLabel->setObjectName("messageLabel");
